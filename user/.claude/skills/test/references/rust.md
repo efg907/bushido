@@ -1,8 +1,6 @@
 # Testing in Rust
 
-These are the commands one real Rust workspace runs for each technique. Check a tool's current
-version and flags with `cargo add`, `cargo <tool> --help`, or its documentation before relying
-on them.
+These are the commands one real Rust workspace runs for each technique. Check a tool's current version and flags with `cargo add`, `cargo <tool> --help`, or its documentation before relying on them.
 
 | Technique | Tool | Notes |
 | --- | --- | --- |
@@ -17,5 +15,4 @@ on them.
 | Allocation guard | `nice-assert-no-alloc` | Wrap the real-time body in the guard in a test. A guard only catches the paths a test reaches. |
 | Benchmarks | `divan` (CodSpeed compatible) | Run in CI where a number is compared; run by hand where it depends on the disk. |
 
-Clippy and the lints catch what a machine can check; none of these replace judgment about
-which invariant to state.
+Clippy and the lints catch what a machine can check; none of these replace judgment about which invariant to state.

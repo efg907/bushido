@@ -3,12 +3,9 @@ name: test
 description: Choose and apply verification techniques: unit, property, fixture, fuzz and mutation testing, coverage, model checking, benchmarks. Use when writing, reviewing, or planning tests, fixing a bug, or changing logic with invariants, input parsing, concurrent or unsafe code, or hot paths.
 ---
 
-An example test shows that code does the right thing once. Adversarial testing asks whether
-anything can make it do the wrong thing: generated inputs, hostile bytes, thread interleavings,
-deliberate mutations. Both are needed; the second is what makes the first trustworthy.
+An example test shows that code does the right thing once. Adversarial testing asks whether anything can make it do the wrong thing: generated inputs, hostile bytes, thread interleavings, deliberate mutations. Both are needed; the second is what makes the first trustworthy.
 
-A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win over this skill.
-This fills the gaps.
+A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win over this skill. This fills the gaps.
 
 ## 1. Classify the code, then pick the technique
 
@@ -23,48 +20,30 @@ This fills the gaps.
 | Boundaries you cannot automate (devices, GUIs) | A fake at the seam for the logic; a manual check for the rest, **reported as still owed** | Say plainly what only a person can verify. |
 | A bug | A failing test that reproduces it, written before the fix | The test is the proof the fix fixes it. |
 
-Test the edges of every input: empty, one, the maximum, the minimum, past the end, and
-Unicode or non-UTF-8 where text is involved. A boundary value found a real overflow in code
-that had passed every ordinary test.
+Test the edges of every input: empty, one, the maximum, the minimum, past the end, and Unicode or non-UTF-8 where text is involved. A boundary value found a real overflow in code that had passed every ordinary test.
 
 ## 2. Measure the tests, not the lines
 
-- **Mutation testing is the measure of test quality.** Coverage says a line ran; a surviving
-  mutant says no test would notice if that line were wrong. Run it on the diff, not the whole
-  tree. For each survivor decide which it is:
+- **Mutation testing is the measure of test quality.** Coverage says a line ran; a surviving mutant says no test would notice if that line were wrong. Run it on the diff, not the whole tree. For each survivor decide which it is:
   - a missing test: write it;
   - a weak assertion (it checks that the code ran, not what it produced): strengthen it;
   - dead code: delete it;
   - an equivalent mutant: record why in the project's mutation config, with the reason.
-- **Coverage is a floor, not a target.** Set a floor, hold it, and never write a test to move
-  the number. Write a test to pin behavior and let the number follow. Pure-logic modules with
-  no I/O can hold 100%.
+- **Coverage is a floor, not a target.** Set a floor, hold it, and never write a test to move the number. Write a test to pin behavior and let the number follow. Pure-logic modules with no I/O can hold 100%.
 - A surviving mutant in code you just wrote is a finding, not noise.
 
 ## 3. Keep tests trustworthy
 
-- **Deterministic.** No retries. No sleeps as synchronization: wait on an event or a channel
-  with a generous timeout. A sleep that only paces input, or proves that nothing happens in a
-  span of time, is fine. Seed any randomness. A test that fails one run in a hundred is failing.
-- **Behavior through public interfaces,** one behavior per test, named for the behavior
-  (`rejects_expired_token`, not `test_auth_3`). Never assert on private state.
-- **A failing test is a specification.** Change an existing assertion only when the
-  specification changed, and say so. Never weaken, skip, or delete a test to make a change pass.
-- **Commit what the machines find:** shrunk property-test failures that exposed a defect in the
-  code, crashing fuzz inputs (as a fixture plus a test), and the command that regenerates every
-  fixture beside it.
-- **Measure flakiness, do not assume it.** Run a new concurrent test many times, once idle and
-  once under CPU load, and report the counts.
+- **Deterministic.** No retries. No sleeps as synchronization: wait on an event or a channel with a generous timeout. A sleep that only paces input, or proves that nothing happens in a span of time, is fine. Seed any randomness. A test that fails one run in a hundred is failing.
+- **Behavior through public interfaces,** one behavior per test, named for the behavior (`rejects_expired_token`, not `test_auth_3`). Never assert on private state.
+- **A failing test is a specification.** Change an existing assertion only when the specification changed, and say so. Never weaken, skip, or delete a test to make a change pass.
+- **Commit what the machines find:** shrunk property-test failures that exposed a defect in the code, crashing fuzz inputs (as a fixture plus a test), and the command that regenerates every fixture beside it.
+- **Measure flakiness, do not assume it.** Run a new concurrent test many times, once idle and once under CPU load, and report the counts.
 
 ## 4. Report what ran
 
-End the work by saying which techniques you ran, with their results, and which you could not
-run and why. "Mutation testing: 25 mutants, 21 caught, 4 unviable" is a report; "tests pass" is
-not.
+End the work by saying which techniques you ran, with their results, and which you could not run and why. "Mutation testing: 25 mutants, 21 caught, 4 unviable" is a report; "tests pass" is not.
 
 ## Languages
 
-`references/rust.md` has the Rust tools and the exact commands. For another language, find the
-ecosystem's tool for each row of the table from its current documentation (do not recall it),
-confirm it works on a small case, and then add a `references/<language>.md` so the next
-session starts from something verified.
+`references/rust.md` has the Rust tools and the exact commands. For another language, find the ecosystem's tool for each row of the table from its current documentation (do not recall it), confirm it works on a small case, and then add a `references/<language>.md` so the next session starts from something verified.

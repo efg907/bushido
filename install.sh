@@ -68,9 +68,9 @@ while IFS= read -r f; do
 done < <(find "$src/user/.claude/skills" -type f | sort)
 for h in "$src"/user/.claude/hooks/*.sh; do install_file "$h" "$dst/hooks/$(basename "$h")" 755; done
 
-if [[ -e $dst/CLAUDE.md ]]; then
-  warn "kept existing ~/.claude/CLAUDE.md; reconcile with $src/user/.claude/CLAUDE.md during the audit"
-else
+if [[ -e $dst/CLAUDE.md ]] && ! cmp -s "$src/user/.claude/CLAUDE.md" "$dst/CLAUDE.md"; then
+  warn "kept your $dst/CLAUDE.md; reconcile with $src/user/.claude/CLAUDE.md during the audit"
+elif [[ ! -e $dst/CLAUDE.md ]]; then
   install_file "$src/user/.claude/CLAUDE.md" "$dst/CLAUDE.md"
 fi
 

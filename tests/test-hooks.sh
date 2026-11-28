@@ -63,6 +63,11 @@ if [[ $(stop true) == 0 ]]; then pass "stop_hook_active: allowed (no loop)"; els
 if rm .fail-check; [[ $(stop) == 0 ]]; then pass "dirty tree, gate passing: allowed"; else fail "passing gate"; fi
 fix() { printf '{"tool_input":{"file_path":"%s/src/lib.rs"}}' "$P" | "$H/post-edit.sh" >/dev/null 2>"$P/err"; echo $?; }
 if [[ $(fix) == 0 ]]; then pass "post-edit: fix passing: 0"; else fail "post-edit pass"; fi
+touch .fail-fix
+outside=$(mktemp -d)
+code=$(printf '{"tool_input":{"file_path":"%s/notes.md"}}' "$outside" | "$H/post-edit.sh" >/dev/null 2>&1; echo $?)
+rm -rf "$outside"
+if [[ $code == 0 ]]; then pass "post-edit: a file outside the project is left alone even when fix would fail"; else fail "post-edit ran on a file outside the project (exit $code)"; fi
 if touch .fail-fix; [[ $(fix) == 2 ]]; then pass "post-edit: fix failing: exit 2"; else fail "post-edit should exit 2"; fi
 if grep -q 'just fix .* failed' "$P/err"; then pass "post-edit message names the file"; else fail "post-edit message"; fi
 rm .fail-fix; printf 'check:\n    true\n' > justfile

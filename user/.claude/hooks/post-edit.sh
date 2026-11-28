@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# PostToolUse(Edit|Write): fast, per-file feedback via the project's `just fix` recipe.
-# No-op in projects without the contract, and for files outside the project (a scratch file or
-# another repository is not this project's to format). Exit 2 sends the failure back to Claude.
+# ADR 0004
 set -uo pipefail
 
 path=$(jq -r '.tool_input.file_path // empty')

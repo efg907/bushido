@@ -1,23 +1,19 @@
 #!/usr/bin/env bash
-# Bushido installer. Idempotent: safe to re-run, and a re-run that changes nothing writes nothing.
+# Bushido installer. ADR 0007 governs what it merges, backs up and leaves alone.
 #   ./install.sh [--dry-run] [--with-sandbox] [PROJECT_DIR]
 #
 #   (no args)        user layer only (~/.claude)
 #   PROJECT_DIR      user layer + project layer
 #   --dry-run        print what would change, write nothing
 #   --with-sandbox   also enable Claude Code's Bash sandbox (settings.sandbox.json) and tell
-#                    auto mode so. Opt-in because it has not been tested against every
-#                    toolchain: try it in a throwaway project first.
-#
-# Never overwrites a file you wrote: a changed file is backed up first, and existing project
-# instruction files are left alone and reported.
+#                    auto mode so. Opt-in: ADR 0001 records what the profile covers.
 set -euo pipefail
 
 src=$(cd "$(dirname "$0")" && pwd)
+hook_names=$(basename -s .sh "$src"/user/.claude/hooks/*.sh | paste -sd"|" -)
 dst="$HOME/.claude"
 ts=$(date +%Y%m%d-%H%M%S)
 bak="$dst/backups/bushido-$ts"
-version=$(cat "$src/VERSION" 2>/dev/null || echo "?")
 dry=0 sandbox=0 proj=''
 
 say()  { printf '\033[1m==>\033[0m %s\n' "$*"; }
@@ -28,7 +24,7 @@ for arg in "$@"; do
   case $arg in
     --dry-run)      dry=1 ;;
     --with-sandbox) sandbox=1 ;;
-    -h|--help)      sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help)      sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p;}' "$0"; exit 0 ;;
     -*)             die "unknown option $arg" ;;
     *)              [[ -z $proj ]] || die "one project directory at most"; proj=$arg ;;
   esac
@@ -39,7 +35,7 @@ for t in jq just git; do command -v "$t" >/dev/null || die "missing $t (brew ins
 command -v prek >/dev/null || warn "prek not found; the project justfile depends on it"
 [[ -z $proj || -d $proj ]] || die "$proj is not a directory"
 
-(( dry )) && say "Bushido $version: dry run, nothing will be written"
+(( dry )) && say "Dry run, nothing will be written"
 
 backup() { # backup FILE: copy a file that is about to change into the backup directory
   local f=$1
@@ -74,17 +70,15 @@ elif [[ ! -e $dst/CLAUDE.md ]]; then
   install_file "$src/user/.claude/CLAUDE.md" "$dst/CLAUDE.md"
 fi
 
-# Merge settings: your keys win; list fields are unioned in order (order matters for
-# gitignore-style negations such as Read(!.env.example)); the hook groups bushido owns are
-# replaced by this version's, and yours are kept.
+# ADR 0007
 say "Merging settings.json"
 cur="$dst/settings.json"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 if [[ -e $cur ]]; then cp "$cur" "$tmp.cur"; else echo '{}' > "$tmp.cur"; fi
-jq -s '
+jq -s --arg names "$hook_names" '
   def union(a; b): reduce ((a // []) + (b // []))[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
-  def ours: [.hooks[]?.command] | any(test("\\.claude/hooks/(guard-bash|guard-oracle|post-edit|stop-gate|reinject)\\.sh"));
+  def ours: [.hooks[]?.command] | any(test("\\.claude/hooks/(" + $names + ")\\.sh"));
   .[0] as $c | .[1] as $b
   | ($b * $c)
   | .permissions.allow = union($c.permissions.allow; $b.permissions.allow)
@@ -102,6 +96,8 @@ if (( sandbox )); then
     | $c
     | .sandbox.enabled = true
     | .sandbox.network.allowedDomains = union($c.sandbox.network.allowedDomains; $b.sandbox.network.allowedDomains)
+    | .sandbox.filesystem.allowWrite = union($c.sandbox.filesystem.allowWrite; $b.sandbox.filesystem.allowWrite)
+    | .sandbox.excludedCommands = union($c.sandbox.excludedCommands; $b.sandbox.excludedCommands)
     | if .autoMode.environment then
         .autoMode.environment |= map(
           if startswith("**Host containment**")
@@ -126,7 +122,6 @@ else
 fi
 rm -f "$tmp.cur"
 
-# chezmoi: re-add if ~/.claude is already managed.
 if (( ! dry )); then
   if command -v chezmoi >/dev/null && chezmoi managed --include=files 2>/dev/null | grep -q '^\.claude/'; then
     say "chezmoi: adding bushido files to source state"
@@ -150,7 +145,6 @@ if [[ -n $proj ]]; then
     elif (( dry )); then echo "    would add $f"
     else mkdir -p "$(dirname "$proj/$f")"; cp "$src/project/$f" "$proj/$f"; echo "    $f"; fi
   done
-  # An ADR directory that already holds records needs no placeholder.
   if [[ ! -d $proj/docs/adr ]] || [[ -z $(ls -A "$proj/docs/adr") ]]; then
     if (( dry )); then echo "    would add docs/adr/.gitkeep"
     else mkdir -p "$proj/docs/adr"; : > "$proj/docs/adr/.gitkeep"; echo "    docs/adr/.gitkeep"; fi
@@ -170,7 +164,7 @@ fi
 
 # --- verify ----------------------------------------------------------------
 say "Verifying"
-for h in "$dst"/hooks/{guard-bash,guard-oracle,post-edit,stop-gate,reinject}.sh; do bash -n "$h"; done
+for h in "$dst"/hooks/*.sh; do bash -n "$h"; done
 bash_probe() { jq -n --arg c "$1" '{tool_input:{command:$c}}' | "$dst/hooks/guard-bash.sh" >/dev/null 2>&1; }
 bash_probe 'git push --force' && die "guard-bash failed to block a force push"
 bash_probe 'git commit --no-verify -m x' && die "guard-bash failed to block --no-verify"
@@ -179,4 +173,4 @@ bash_probe 'git commit -m "never use --no-verify"' || die "guard-bash blocked a 
 jq -e '[.hooks[][].hooks[] | select(.command | test("\\.claude/hooks/")) | .timeout] | all(. != null)' "$cur" >/dev/null \
   || warn "a bushido hook in $cur has no explicit timeout"
 if [[ -n $proj ]]; then (cd "$proj" && just --summary | tr ' ' '\n' | grep -qx check) || die "no 'check' recipe in $proj"; fi
-say "Done (bushido $version). Next: in Claude Code, run /hooks to confirm registration, then /doctor prompt-audit in each project."
+say "Done. Next: in Claude Code, run /hooks to confirm registration, then /doctor prompt-audit in each project."

@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse(Bash): block destructive or gate-bypassing commands.
-# Permission rules match command text and can be sidestepped (`git -C . push -f`,
-# `sh -c ...`). This regex pass is a second layer, not the boundary.
-# It checks the command with heredoc bodies and quoted strings removed, so a commit
-# message that merely mentions `--no-verify` is not blocked. A quoted string that
-# spans lines is not removed. Patterns use POSIX classes so they behave the same on
-# macOS and Linux.
+# ADR 0002
 set -euo pipefail
 
 cmd=$(jq -r '.tool_input.command // empty')
@@ -13,7 +7,6 @@ s='[[:space:]]'
 
 deny() { printf 'Blocked: %s\n' "$1" >&2; exit 2; }
 
-# Drops heredoc bodies, then single- and double-quoted strings, line by line.
 strip() {
   local line delim='' out=''
   while IFS= read -r line || [[ -n $line ]]; do

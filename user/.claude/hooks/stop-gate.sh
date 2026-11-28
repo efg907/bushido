@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Stop: a turn that changed code isn't done until `just check` passes.
-# Skips turns with no working-tree changes, and re-entry, to avoid loops.
+# ADR 0005
 set -uo pipefail
 
 input=$(cat)

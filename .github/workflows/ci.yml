@@ -32,5 +32,4 @@ jobs:
       - name: Install jq where the image lacks it
         run: command -v jq >/dev/null || brew install jq
 
-      - run: prek run --all-files --stage pre-commit --show-diff-on-failure
-      - run: prek run --all-files --stage pre-push
+      - run: just check

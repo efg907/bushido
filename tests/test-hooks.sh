@@ -2,12 +2,13 @@
 # Exercises the hooks against a toy project in a temporary directory. Needs jq, just, git.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=lib.sh
+. "$here/tests/lib.sh"
 H=$here/user/.claude/hooks
 P=$(mktemp -d); trap 'rm -rf "$P"' EXIT
 mkdir -p "$P/tests" "$P/src/foo" "$P/benches" "$P/.claude"
 cd "$P" && git init -q && git config user.email t@t && git config user.name t
 export CLAUDE_PROJECT_DIR=$P
-FAILED=0; pass() { echo "PASS  $*"; }; fail() { echo "FAIL  $*"; FAILED=1; }
 
 echo "--- guard-bash"
 b() { # b EXPECT COMMAND   (EXPECT = allow|block)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart(compact): compaction is lossy. Restore what must survive it.
+# ADR 0006
 set -uo pipefail
 
 echo "Bushido precedence: Correctness > Verifiability > Clarity > Simplicity > Performance. Done means \`just check\` passes."

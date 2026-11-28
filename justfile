@@ -10,3 +10,7 @@ fix +files:
 test:
     ./tests/test-hooks.sh
     ./tests/test-installer.sh
+    ./tests/test-settings.sh
+
+probe:
+    ./tests/probe.sh

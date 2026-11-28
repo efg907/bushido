@@ -1,0 +1,17 @@
+# Task contract: `just` is the single entry point for humans, Claude Code hooks, and CI.
+# prek owns format and lint; this file only names the gates.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# The full gate: every prek stage. Add a recipe line for any gate prek does not run.
+check:
+    prek run --all-files
+    prek run --all-files --stage pre-push
+
+# Called after every edit. prek exits non-zero when an autofixer rewrites a
+# file; the second pass separates "fixed" from "still broken".
+fix +files:
+    prek run --files {{files}} >/dev/null || prek run --files {{files}}
+
+test filter="":
+    cargo test {{filter}}

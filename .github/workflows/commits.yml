@@ -32,6 +32,6 @@ jobs:
           for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
             git log -1 --format=%B "$commit" > "$message"
             echo "commit: $(git log -1 --format='%h %s' "$commit")"
-            prek run committed --stage commit-msg --commit-msg-filename "$message" || status=1
+            prek run committed-lands --stage manual --files "$message" || status=1
           done
           exit "$status"

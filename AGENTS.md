@@ -27,7 +27,8 @@ Engineering principles, guard hooks and a task contract for Claude Code, shipped
 - This repository is a clean bushido project: no template is `behind`, `diverged`, `untracked` or `missing` — enforced by `tests/test-settings.sh`.
 
 ## Conventions
-- Every commit follows Conventional Commits, and pull requests merge by rebase, so each commit lands as written (ADR 0020); the commits set the next version (ADR 0019). Fold a fix to an earlier commit on the branch into it before merging.
+- Every commit follows Conventional Commits, and pull requests merge by rebase, so each commit lands as written (ADR 0020); the commits set the next version (ADR 0019).
+- Fix an earlier commit on your branch with `git commit --fixup=<commit>`; before merging, `git rebase --autosquash main` and `git push --force-with-lease`. CI refuses a `fixup!` commit, so none lands.
 - Errors name what failed and how to fix it. Comments are rare and cite an ADR.
 - Write each Markdown paragraph or list item on one line.
 

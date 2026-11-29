@@ -3,15 +3,19 @@ repos:
     hooks:
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
+        exclude: ^fuzz/seeds/
       - id: end-of-file-fixer
+        exclude: ^fuzz/seeds/
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: ^fuzz/seeds/
       - { id: check-merge-conflict }
       - { id: check-case-conflict }
       - { id: check-symlinks }
       - { id: check-json }
       - { id: check-executables-have-shebangs }
-      - { id: check-shebang-scripts-are-executable }
+      - id: check-shebang-scripts-are-executable
+        exclude: ^fuzz/fuzz_targets/
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1

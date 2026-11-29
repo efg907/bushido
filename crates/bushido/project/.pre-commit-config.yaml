@@ -21,3 +21,10 @@ repos:
     rev: 02af07ed1d11ad69a96ab75f08c9831a4e2c00da # frozen: v1.1.12
     hooks:
       - id: committed
+      # What lands, without the fixup! allowance the commit-msg hook gives while you work.
+      # In CI, for each commit: `prek run committed-lands --stage manual --files <message>`.
+      - id: committed
+        alias: committed-lands
+        name: committed (what lands)
+        args: [--commit-file]
+        stages: [manual]

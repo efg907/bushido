@@ -37,6 +37,13 @@ repos:
     rev: 02af07ed1d11ad69a96ab75f08c9831a4e2c00da # frozen: v1.1.12
     hooks:
       - id: committed
+      # ADR 0020: what lands is checked without the fixup! and WIP allowance the commit-msg
+      # hook gives while you work. CI runs it on each commit of a pull request.
+      - id: committed
+        alias: committed-lands
+        name: committed (what lands)
+        args: [--commit-file]
+        stages: [manual]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: 06a39750ec31860bb44f2acf67182c40016cd1e7 # frozen: v1.32.0

@@ -1,6 +1,6 @@
 # ADR 0011 — The hooks and the installer are one Rust binary
 
-- **Status:** Accepted
+- **Status:** Accepted; how the binary is installed is superseded by ADR 0019
 - **Date:** 2026-11-28
 
 ## Context

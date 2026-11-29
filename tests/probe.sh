@@ -3,7 +3,7 @@
 # BUSHIDO_PROBE_SSH_REMOTE=<ssh remote> also probes git over SSH under the sandbox.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-U=$here/user/.claude
+U=$here/crates/bushido/user/.claude
 cargo build -q --manifest-path "$here/Cargo.toml" || { echo "FAIL  bushido does not build"; exit 1; }
 BIN=$here/target/debug/bushido
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

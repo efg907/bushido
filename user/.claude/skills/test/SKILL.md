@@ -5,7 +5,7 @@ description: Choose and apply verification techniques: unit, property, fixture, 
 
 An example test shows that code does the right thing once. Adversarial testing asks whether anything can make it do the wrong thing: generated inputs, hostile bytes, thread interleavings, deliberate mutations. Both are needed; the second is what makes the first trustworthy.
 
-A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win over this skill. This fills the gaps.
+A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win; this skill fills the gaps.
 
 ## 1. Classify the code, then pick the technique
 
@@ -20,7 +20,7 @@ A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win over
 | Boundaries you cannot automate (devices, GUIs) | A fake at the seam for the logic; a manual check for the rest, **reported as still owed** | Say plainly what only a person can verify. |
 | A bug | A failing test that reproduces it, written before the fix | The test is the proof the fix fixes it. |
 
-Test the edges of every input: empty, one, the maximum, the minimum, past the end, and Unicode or non-UTF-8 where text is involved. A boundary value found a real overflow in code that had passed every ordinary test.
+Test the edges of every input: empty, one, the maximum, the minimum, past the end, and Unicode or non-UTF-8 where text is involved.
 
 ## 2. Measure the tests, not the lines
 

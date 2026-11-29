@@ -1,6 +1,7 @@
 @AGENTS.md
 
 ## Claude Code
-- Use plan mode before changes that span more than one module.
-- Delegate wide searches to the Explore subagent. Run the `reviewer` subagent before committing.
-- Record decisions with the `adr` skill.
+- Plan cross-module changes in plan mode.
+- Send wide searches to the `Explore` subagent.
+- Run the `reviewer` subagent before every commit.
+- Write ADRs with the `adr` skill.

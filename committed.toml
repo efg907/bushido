@@ -1,0 +1,5 @@
+# Conventional Commits, with the specification's own rules on the subject (bushido ADR 0020).
+style = "conventional"
+allowed_types = ["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]
+subject_capitalized = false
+subject_length = 72

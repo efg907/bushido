@@ -1,6 +1,6 @@
 # ADR 0013 — `guard-bash` parses the command and checks each simple command
 
-- **Status:** Accepted
+- **Status:** Accepted; ADR 0020 adds `git commit -n`
 - **Supersedes:** ADR 0002
 - **Date:** 2026-11-28
 

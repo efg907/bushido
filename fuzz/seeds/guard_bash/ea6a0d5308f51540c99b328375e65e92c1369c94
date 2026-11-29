@@ -1,0 +1,1 @@
+dift<(ls a) <$(diff <()ls <(ls  a<()ls ls b)

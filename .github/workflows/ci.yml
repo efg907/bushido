@@ -27,10 +27,9 @@ jobs:
 
       - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
         with:
-          tool: just
+          tool: just,cargo-nextest
 
       - name: Install jq where the image lacks it
         run: command -v jq >/dev/null || brew install jq
 
-      - run: prek run --all-files --stage pre-commit --show-diff-on-failure
-      - run: prek run --all-files --stage pre-push
+      - run: just check

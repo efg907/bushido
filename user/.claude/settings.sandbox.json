@@ -1,6 +1,10 @@
 {
   "sandbox": {
     "enabled": true,
+    "filesystem": {
+      "allowWrite": ["~/.cargo"]
+    },
+    "excludedCommands": ["gh *"],
     "network": {
       "allowedDomains": [
         "crates.io",

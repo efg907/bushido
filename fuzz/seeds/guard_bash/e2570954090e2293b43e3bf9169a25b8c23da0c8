@@ -1,0 +1,1 @@
+dift<(ls a) <$(diff <8ls  a<()ls ls b)

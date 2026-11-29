@@ -3,10 +3,22 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 check:
     prek run --all-files
     prek run --all-files --stage pre-push
+    cargo fmt --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
 
 fix +files:
     prek run --files {{files}} >/dev/null || prek run --files {{files}}
 
 test:
-    ./tests/test-hooks.sh
-    ./tests/test-installer.sh
+    ./tests/test-settings.sh
+    cargo nextest run --workspace --locked
+    cargo test --doc --workspace --locked
+
+probe:
+    ./tests/probe.sh
+
+mutants:
+    cargo mutants -p bushido
+
+fuzz seconds="60":
+    mkdir -p fuzz/corpus/guard_bash && cd fuzz && cargo fuzz run guard_bash corpus/guard_bash seeds/guard_bash -- -max_total_time={{seconds}} -timeout=10

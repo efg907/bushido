@@ -1,0 +1,1 @@
+diff <(ls a) <(diff <(ls a) <(ls ls b)

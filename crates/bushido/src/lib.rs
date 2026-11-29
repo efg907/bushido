@@ -3,3 +3,5 @@
 
 pub mod hook;
 pub mod install;
+pub mod upgrade;
+pub mod version;

@@ -2,7 +2,7 @@
 # Static invariants of the shipped settings. The live behaviour is exercised by tests/probe.sh.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-U=$here/user/.claude
+U=$here/crates/bushido/user/.claude
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 

@@ -1,26 +1,30 @@
-//! `bushido install`: put the principles, agents, skills and hook registrations in `~/.claude`,
-//! and the project contract in a repository (ADR 0007).
+//! `bushido add`, `update` and `remove`: put the principles, agents, skills and hook
+//! registrations in `~/.claude`, and the project contract in each repository that uses bushido
+//! (ADR 0007, ADR 0016).
 
+pub mod installation;
 pub mod settings;
+pub mod templates;
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use regex::Regex;
 use rust_embed::RustEmbed;
 use similar::TextDiff;
 
-use crate::hook::Hook;
 use crate::hook::run::has_recipe;
+use installation::{INSTALLATION, Installation};
 use settings::{BinaryPath, Settings, SettingsError};
+use templates::{Adopted, State, Template};
 
 #[derive(RustEmbed)]
-#[folder = "../../user/.claude"]
+#[folder = "user/.claude"]
 #[exclude = ".DS_Store"]
 struct UserAssets;
 
 #[derive(RustEmbed)]
-#[folder = "../../project"]
+#[folder = "project"]
 #[exclude = ".DS_Store"]
 struct ProjectAssets;
 
@@ -28,15 +32,13 @@ const SETTINGS: &str = "settings.json";
 const SANDBOX_PROFILE: &str = "settings.sandbox.json";
 const USER_INSTRUCTIONS: &str = "CLAUDE.md";
 
-/// Files copied into a project, only when absent.
-const PROJECT_FILES: [&str; 7] = [
-    "AGENTS.md",
-    "CLAUDE.md",
-    "justfile",
-    ".claude/settings.json",
-    ".claude/rules/tests.md",
-    ".claude/invariants.md",
-    ".claude/oracle-paths.example",
+/// Files an earlier version installed in `~/.claude` that this one deletes. Append, never remove.
+const OBSOLETE_USER_FILES: [&str; 5] = [
+    "hooks/guard-bash.sh",
+    "hooks/guard-oracle.sh",
+    "hooks/post-edit.sh",
+    "hooks/stop-gate.sh",
+    "hooks/reinject.sh",
 ];
 
 const GITIGNORE_LINES: [&str; 2] = ["CLAUDE.local.md", ".claude/settings.local.json"];
@@ -46,21 +48,31 @@ const PLACEHOLDER_FILES: [&str; 2] = ["AGENTS.md", ".claude/invariants.md"];
 const PLACEHOLDER: &str =
     r"<(Project|One sentence|e\.g\.|core|adapters|Facts|Only what|Non-obvious|The three)";
 
-/// What an install does and where.
+/// How a command runs and where.
 #[derive(Debug)]
 pub struct Options {
     /// The user's `~/.claude`.
     pub claude_dir: PathBuf,
-    /// A repository to give the project contract, if any.
-    pub project: Option<PathBuf>,
     /// Report what would change and write nothing.
     pub dry_run: bool,
-    /// Also turn on the Bash sandbox (ADR 0001).
+    /// Also turn on the Bash sandbox (ADR 0001) when the user layer is updated. The settings
+    /// merge keeps a sandbox that is already on.
     pub sandbox: bool,
     /// The binary the hooks will run.
     pub binary: BinaryPath,
     /// Names the backup directory, so a run's backups sit together.
     pub stamp: String,
+}
+
+/// What `bushido update` updates (ADR 0016).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Scope {
+    /// The user layer and every listed project.
+    Everything,
+    /// The user layer only.
+    User,
+    /// One listed project, by path or by the last component of its path.
+    Project(String),
 }
 
 /// What can stop an install.
@@ -89,6 +101,103 @@ pub enum InstallError {
     /// The project has no `check` recipe after the install.
     #[error("no `check` recipe in {0}. Add the `justfile` contract: `check` is the whole gate")]
     NoCheckRecipe(PathBuf),
+    /// The record of adopted templates is not valid (ADR 0014).
+    #[error(
+        "{path} is not a valid record of adopted templates ({source}). Fix it, or delete it and run `bushido adopt`"
+    )]
+    Adopted {
+        /// The record.
+        path: PathBuf,
+        /// The cause.
+        #[source]
+        source: serde_json::Error,
+    },
+    /// The record was written by a newer bushido, in a format this one cannot read.
+    #[error("{path} was written by a newer bushido (record format {format}). Upgrade bushido")]
+    NewerRecord {
+        /// The record.
+        path: PathBuf,
+        /// The format it declares.
+        format: u64,
+    },
+    /// The record of adopted templates could not be serialised.
+    #[error("could not serialise the record of adopted templates ({0}). This is a bug in bushido")]
+    Serialise(#[source] serde_json::Error),
+    /// A shipped template is not UTF-8.
+    #[error(
+        "the {template} template in this binary is not UTF-8 ({source}). This is a bug in bushido"
+    )]
+    NotUtf8 {
+        /// The template's path.
+        template: &'static str,
+        /// The cause.
+        #[source]
+        source: std::string::FromUtf8Error,
+    },
+    /// `~/.claude/bushido.json` is not valid (ADR 0016).
+    #[error(
+        "{path} is not a valid record of what bushido set up ({source}). Fix it, or delete it, run `bushido update`, and `bushido add` each project again"
+    )]
+    Installation {
+        /// The file.
+        path: PathBuf,
+        /// The cause.
+        #[source]
+        source: serde_json::Error,
+    },
+    /// This binary is older than the one that last updated the layers (ADR 0019).
+    #[error(
+        "{path} was last updated by bushido {recorded}, and this is bushido {current}, which would put older files back. Run `bushido update` from bushido {recorded} or later (`cargo install bushido --locked`)",
+        current = crate::version::CURRENT
+    )]
+    OlderBinary {
+        /// The file that records the newer version.
+        path: PathBuf,
+        /// The version it records.
+        recorded: crate::version::Version,
+    },
+    /// The list holds a path that is not absolute.
+    #[error(
+        "{path} lists {entry}, which is not an absolute path. Remove the entry, then `bushido add` the project from its directory"
+    )]
+    RelativeProject {
+        /// The list.
+        path: PathBuf,
+        /// The entry.
+        entry: PathBuf,
+    },
+    /// A listed project's directory no longer exists.
+    #[error("{0} no longer exists. `bushido remove {0}` takes it off the list")]
+    ProjectGone(PathBuf),
+    /// A project that was never added was named.
+    #[error("{0} is not a bushido project. Run `bushido add {0}` first")]
+    NotAdded(PathBuf),
+    /// A name that matches no listed project.
+    #[error("no bushido project is named `{0}`. Pass its path, or `bushido add` it")]
+    UnknownProject(String),
+    /// A name that matches several listed projects.
+    #[error(
+        "`{name}` names several bushido projects: {matches}. Pass the path of the one you mean"
+    )]
+    AmbiguousProject {
+        /// The name given.
+        name: String,
+        /// The projects it matches.
+        matches: String,
+    },
+    /// Some projects failed to update; each was reported with its reason.
+    #[error(
+        "these projects failed to update: {0}. The reasons are in the output; fix them and run `bushido update` again"
+    )]
+    UpdateFailed(String),
+    /// A template cannot be adopted because the project has no such file.
+    #[error("{template} is missing from {project}. Run `bushido add {project}` to add it")]
+    NotAdoptable {
+        /// The template's path.
+        template: &'static str,
+        /// The project root.
+        project: PathBuf,
+    },
     /// A shipped file is missing from the binary.
     #[error("{0} is not embedded in this binary. This is a bug in bushido")]
     MissingAsset(&'static str),
@@ -114,52 +223,227 @@ fn write_file(target: &Path, contents: &[u8]) -> Result<(), InstallError> {
     std::fs::write(target, contents).map_err(io_error("write", target))
 }
 
+/// Writes `contents` to a temporary file beside `target` and renames it over `target`, so an
+/// interrupted write never leaves a truncated record.
+fn write_atomically(target: &Path, contents: &[u8]) -> Result<(), InstallError> {
+    let mut temporary = target.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let temporary = PathBuf::from(temporary);
+    write_file(&temporary, contents)?;
+    std::fs::rename(&temporary, target).map_err(io_error("replace", target))
+}
+
 struct Installer<'a, W: Write> {
     options: &'a Options,
     out: &'a mut W,
 }
 
-/// Runs an install, reporting progress to `out`.
+/// `bushido add`: sets up the project layer in `project` and lists it for `bushido update`,
+/// setting up the user layer first when this machine has none.
 ///
 /// # Errors
 /// Returns [`InstallError`] for the first thing that fails, naming what to fix.
-pub fn run(options: &Options, out: &mut impl Write) -> Result<(), InstallError> {
-    let mut installer = Installer { options, out };
-    if options.dry_run {
-        writeln!(installer.out, "==> Dry run, nothing will be written")?;
+pub fn add(options: &Options, project: &Path, out: &mut impl Write) -> Result<(), InstallError> {
+    let before = Installation::load(&options.claude_dir)?;
+    before.check_not_older(&options.claude_dir)?;
+    let mut after = before.clone();
+    let project = templates::root(project)?;
+    let mut installer = Installer::start(options, out)?;
+    if before.version().is_none() {
+        installer.user()?;
+        after.record_update();
     }
-    installer.user_layer()?;
-    installer.settings()?;
-    if options.binary.is_cargo_build_output() {
-        installer.warn("the hooks run a binary in a Cargo build directory, which `cargo clean` deletes. Run `cargo install --path crates/bushido`, then `bushido install` from the installed binary")?;
+    installer.project_layer(&project, Behind::Keep)?;
+    if !after.insert(project.clone()) {
+        installer.warn(&format!(
+            "{} was already added; `bushido update --project {}` updates it",
+            project.display(),
+            project.display()
+        ))?;
     }
-    installer.obsolete_scripts()?;
-    if let Some(project) = &options.project {
-        installer.project_layer(project)?;
+    installer.save_installation(&before, &after)?;
+    installer.finish(Some(
+        "in Claude Code, run /hooks to confirm registration, then /doctor prompt-audit in the project",
+    ))
+}
+
+/// `bushido remove`: takes a project off the list. Its files are left alone.
+///
+/// # Errors
+/// Returns [`InstallError`] when the project is not listed or the list cannot be written.
+pub fn remove(options: &Options, project: &str, out: &mut impl Write) -> Result<(), InstallError> {
+    let before = Installation::load(&options.claude_dir)?;
+    before.check_not_older(&options.claude_dir)?;
+    let project = before.resolve(project)?;
+    let mut after = before.clone();
+    after.remove(&project);
+    let mut installer = Installer::start(options, out)?;
+    installer.save_installation(&before, &after)?;
+    writeln!(
+        installer.out,
+        "    removed {}; its files are untouched",
+        project.display()
+    )?;
+    installer.finish(None)
+}
+
+/// `bushido update`: brings the user layer and the listed projects up to this version, setting
+/// up the user layer when this machine has none. Upgrading the binary itself happens before,
+/// in [`crate::upgrade`] (ADR 0018).
+///
+/// # Errors
+/// Returns [`InstallError::OlderBinary`] when a newer bushido last updated the layers,
+/// [`InstallError::UpdateFailed`] when any project failed (each is reported and the rest still
+/// run), and [`InstallError`] for anything else that fails.
+pub fn update(options: &Options, scope: &Scope, out: &mut impl Write) -> Result<(), InstallError> {
+    let before = Installation::load(&options.claude_dir)?;
+    before.check_not_older(&options.claude_dir)?;
+    let mut after = before.clone();
+    let projects: Vec<PathBuf> = match scope {
+        Scope::Everything => before.projects().map(Path::to_path_buf).collect(),
+        Scope::User => Vec::new(),
+        Scope::Project(query) => vec![before.resolve(query)?],
+    };
+    let mut installer = Installer::start(options, out)?;
+    if matches!(scope, Scope::Everything | Scope::User) {
+        installer.user()?;
+        after.record_update();
     }
-    if options.dry_run {
-        writeln!(installer.out, "==> Dry run done. Nothing was written.")?;
-    } else {
-        writeln!(
-            installer.out,
-            "==> Done. Next: in Claude Code, run /hooks to confirm registration, then /doctor prompt-audit in each project."
-        )?;
+    let mut failed = Vec::new();
+    for project in &projects {
+        match exists(project) {
+            Ok(true) => {}
+            Ok(false) if matches!(scope, Scope::Everything) => {
+                installer.warn(&format!(
+                    "{}; skipped it",
+                    InstallError::ProjectGone(project.clone())
+                ))?;
+                continue;
+            }
+            Ok(false) => return Err(InstallError::ProjectGone(project.clone())),
+            Err(error) => {
+                installer.warn(&format!("{}: {error}", project.display()))?;
+                failed.push(project.display().to_string());
+                continue;
+            }
+        }
+        if let Err(error) = installer.project_layer(project, Behind::Replace) {
+            installer.warn(&format!("{}: {error}", project.display()))?;
+            failed.push(project.display().to_string());
+        }
+    }
+    if matches!(scope, Scope::Everything) && projects.is_empty() {
+        installer.warn("no projects are listed; `bushido add <dir>` adds one")?;
+    }
+    installer.save_installation(&before, &after)?;
+    installer.finish(Some("review each project's changes with `git status`"))?;
+    if !failed.is_empty() {
+        return Err(InstallError::UpdateFailed(failed.join(", ")));
     }
     Ok(())
 }
 
-impl<W: Write> Installer<'_, W> {
+/// `bushido status`: where the layers stand against this binary, then each template in
+/// `project` (ADR 0014, ADR 0019).
+///
+/// # Errors
+/// Returns [`InstallError`] when a record cannot be read.
+pub fn status(options: &Options, project: &Path, out: &mut impl Write) -> Result<(), InstallError> {
+    let current = crate::version::CURRENT;
+    match Installation::load(&options.claude_dir)?.version() {
+        None => writeln!(
+            out,
+            " ! the user layer is not set up; `bushido update` sets it up"
+        )?,
+        Some(recorded) if recorded < current => writeln!(
+            out,
+            " ! the user layer was last updated by bushido {recorded}, and this is {current}; `bushido update` brings it up to date"
+        )?,
+        Some(recorded) if recorded > current => writeln!(
+            out,
+            " ! the user layer was last updated by bushido {recorded}, newer than this {current}; `cargo install bushido --locked` upgrades it"
+        )?,
+        Some(_) => {}
+    }
+    templates::status(project, out)
+}
+
+/// What the project layer does with a file whose template changed while the file did not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Behind {
+    /// Report it (`bushido add`).
+    Keep,
+    /// Replace it with the template, after a backup (`bushido update`, ADR 0017).
+    Replace,
+}
+
+impl<'a, W: Write> Installer<'a, W> {
+    fn start(options: &'a Options, out: &'a mut W) -> Result<Self, InstallError> {
+        if options.dry_run {
+            writeln!(out, "==> Dry run, nothing will be written")?;
+        }
+        Ok(Self { options, out })
+    }
+
+    fn finish(self, next: Option<&str>) -> Result<(), InstallError> {
+        match (self.options.dry_run, next) {
+            (true, _) => writeln!(self.out, "==> Dry run done. Nothing was written.")?,
+            (false, Some(next)) => writeln!(self.out, "==> Done. Next: {next}.")?,
+            (false, None) => writeln!(self.out, "==> Done.")?,
+        }
+        Ok(())
+    }
+
+    /// The whole user layer: shipped files, settings, and what an earlier version left behind.
+    fn user(&mut self) -> Result<(), InstallError> {
+        self.user_layer()?;
+        self.settings()?;
+        if self.options.binary.is_cargo_build_output() {
+            self.warn("the hooks run a binary in a Cargo build directory, which `cargo clean` deletes. Run `cargo install bushido --locked`, then `bushido update` from the installed binary")?;
+        }
+        self.obsolete_files()
+    }
+
+    /// Writes `after` when it differs from `before`, so a run that changes nothing writes nothing.
+    fn save_installation(
+        &mut self,
+        before: &Installation,
+        after: &Installation,
+    ) -> Result<(), InstallError> {
+        if after == before {
+            return Ok(());
+        }
+        let path = self.options.claude_dir.join(INSTALLATION);
+        if self.options.dry_run {
+            writeln!(self.out, "    would write {}", path.display())?;
+        } else {
+            after.save(&self.options.claude_dir)?;
+            writeln!(self.out, "    {}", path.display())?;
+        }
+        Ok(())
+    }
+
     fn warn(&mut self, message: &str) -> Result<(), InstallError> {
         Ok(writeln!(self.out, " ! {message}")?)
     }
 
+    /// Where a file is backed up: by its path under `~/.claude`, or under `projects/` by its
+    /// absolute path for a file elsewhere.
     fn backup_path(&self, file: &Path) -> PathBuf {
-        let relative = file.strip_prefix(&self.options.claude_dir).unwrap_or(file);
-        self.options
+        let run = self
+            .options
             .claude_dir
             .join("backups")
-            .join(format!("bushido-{}", self.options.stamp))
-            .join(relative)
+            .join(format!("bushido-{}", self.options.stamp));
+        if let Ok(relative) = file.strip_prefix(&self.options.claude_dir) {
+            return run.join(relative);
+        }
+        let mut path = run.join("projects");
+        path.extend(
+            file.components()
+                .filter(|part| matches!(part, Component::Normal(_))),
+        );
+        path
     }
 
     /// Copies a file that is about to change into the backup directory.
@@ -211,7 +495,7 @@ impl<W: Write> Installer<'_, W> {
                     == asset.data.as_ref();
                 if !kept_as_is {
                     self.warn(&format!(
-                        "kept your {}; reconcile it with user/.claude/CLAUDE.md in the bushido repository",
+                        "kept your {}; reconcile it with crates/bushido/user/.claude/CLAUDE.md in the bushido repository",
                         target.display()
                     ))?;
                 }
@@ -273,51 +557,93 @@ impl<W: Write> Installer<'_, W> {
         Ok(())
     }
 
-    /// Hook scripts an earlier version installed are no longer referenced.
-    fn obsolete_scripts(&mut self) -> Result<(), InstallError> {
-        for hook in Hook::ALL {
-            let script = self
-                .options
-                .claude_dir
-                .join("hooks")
-                .join(format!("{}.sh", hook.name()));
-            if exists(&script)? {
-                self.warn(&format!(
-                    "{} is obsolete: hooks now run from the bushido binary. Delete it",
-                    script.display()
-                ))?;
+    /// Deletes what an earlier version installed and this one no longer uses, after a backup.
+    fn obsolete_files(&mut self) -> Result<(), InstallError> {
+        let obsolete: Vec<PathBuf> = OBSOLETE_USER_FILES
+            .iter()
+            .map(|name| self.options.claude_dir.join(name))
+            .collect();
+        let mut found = false;
+        for path in &obsolete {
+            if !exists(path)? {
+                continue;
             }
+            found = true;
+            if self.options.dry_run {
+                writeln!(
+                    self.out,
+                    "    {} is obsolete: would delete it",
+                    path.display()
+                )?;
+                continue;
+            }
+            self.backup(path)?;
+            std::fs::remove_file(path).map_err(io_error("delete", path))?;
+            writeln!(
+                self.out,
+                "    {} is obsolete: deleted it (backup: {})",
+                path.display(),
+                self.backup_path(path).display()
+            )?;
+        }
+        if found {
+            self.remove_if_emptied(&self.options.claude_dir.join("hooks"), &obsolete)?;
         }
         Ok(())
     }
 
-    fn project_layer(&mut self, project: &Path) -> Result<(), InstallError> {
-        if !project.is_dir() {
-            return Err(InstallError::NotADirectory(project.to_path_buf()));
+    /// Removes `dir` when nothing but `deleted` was in it. A symbolic link is never removed.
+    fn remove_if_emptied(&mut self, dir: &Path, deleted: &[PathBuf]) -> Result<(), InstallError> {
+        let is_real_dir = std::fs::symlink_metadata(dir)
+            .map_err(io_error("inspect", dir))?
+            .is_dir();
+        if !is_real_dir {
+            return Ok(());
         }
-        let project = project
-            .canonicalize()
-            .map_err(io_error("resolve", project))?;
+        for entry in std::fs::read_dir(dir).map_err(io_error("read", dir))? {
+            if !deleted.contains(&entry.map_err(io_error("read", dir))?.path()) {
+                return Ok(());
+            }
+        }
+        if self.options.dry_run {
+            writeln!(self.out, "    would delete {} (empty)", dir.display())?;
+        } else {
+            std::fs::remove_dir(dir).map_err(io_error("delete", dir))?;
+            writeln!(self.out, "    deleted {} (empty)", dir.display())?;
+        }
+        Ok(())
+    }
+
+    fn project_layer(&mut self, project: &Path, behind: Behind) -> Result<(), InstallError> {
+        let project = templates::root(project)?;
         writeln!(self.out, "==> Project layer -> {}", project.display())?;
+        let adopted = Adopted::load(&project)?;
+        adopted.check_not_older(&project)?;
         let mut kept = Vec::new();
-        for name in PROJECT_FILES {
+        let mut added = Vec::new();
+        for template in Template::ALL {
+            let name = template.path();
             let target = project.join(name);
             if exists(&target)? {
                 kept.push(name);
                 continue;
             }
+            // ADR 0017: a file deleted after it was adopted stays deleted on update.
+            if behind == Behind::Replace && adopted.get(template).is_some() {
+                continue;
+            }
+            added.push(template);
             if self.options.dry_run {
                 writeln!(self.out, "    would add {name}")?;
                 continue;
             }
-            let asset =
-                ProjectAssets::get(name).ok_or(InstallError::MissingAsset("a project file"))?;
-            write_file(&target, &asset.data)?;
+            write_file(&target, template.text()?.as_bytes())?;
             writeln!(self.out, "    {name}")?;
         }
+        self.adoption(&project, behind, &added)?;
         self.adr_directory(&project)?;
         self.gitignore(&project)?;
-        if !kept.is_empty() {
+        if behind == Behind::Keep && !kept.is_empty() {
             self.warn(&format!(
                 "kept existing: {} (reconcile during the audit)",
                 kept.join(" ")
@@ -332,6 +658,68 @@ impl<W: Write> Installer<'_, W> {
             })?
         {
             return Err(InstallError::NoCheckRecipe(project));
+        }
+        Ok(())
+    }
+
+    /// Records each template the project now holds verbatim, replaces or reports a `behind`
+    /// file, and warns about the rest of the drift (ADR 0014, ADR 0017).
+    fn adoption(
+        &mut self,
+        project: &Path,
+        behind: Behind,
+        added: &[Template],
+    ) -> Result<(), InstallError> {
+        let before = Adopted::load(project)?;
+        let mut after = before.clone();
+        let mut untracked = 0;
+        for entry in templates::entries(project, &before)? {
+            let name = entry.template.path();
+            match entry.state {
+                State::Current => after.record(entry.template, entry.template.text()?),
+                // Still missing after the layer was added: in a dry run, one it would add.
+                State::Missing if added.contains(&entry.template) => {
+                    after.record(entry.template, entry.template.text()?);
+                }
+                State::Behind if behind == Behind::Replace => {
+                    let text = entry.template.text()?;
+                    let path = project.join(name);
+                    if self.options.dry_run {
+                        writeln!(self.out, "    would update {name} (behind)")?;
+                    } else {
+                        self.backup(&path)?;
+                        write_file(&path, text.as_bytes())?;
+                        writeln!(
+                            self.out,
+                            "    updated {name}: the template changed and the file had not (backup: {})",
+                            self.backup_path(&path).display()
+                        )?;
+                    }
+                    after.record(entry.template, text);
+                }
+                State::Behind | State::Diverged => self.warn(&format!(
+                    "{name} is {}: {}",
+                    entry.state.label(),
+                    entry.state.advice()
+                ))?,
+                State::Untracked => untracked += 1,
+                State::Edited | State::Missing => {}
+            }
+        }
+        if untracked > 0 {
+            self.warn(&format!(
+                "{untracked} template(s) differ with no adoption recorded, so their drift is not measured. See `bushido status {}`",
+                project.display()
+            ))?;
+        }
+        if after == before {
+            return Ok(());
+        }
+        if self.options.dry_run {
+            writeln!(self.out, "    would write {}", templates::ADOPTED)?;
+        } else {
+            after.save(project)?;
+            writeln!(self.out, "    {}", templates::ADOPTED)?;
         }
         Ok(())
     }

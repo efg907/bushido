@@ -1,6 +1,6 @@
 # ADR 0007 — The installer merges settings and never overwrites a file you wrote
 
-- **Status:** Accepted
+- **Status:** Accepted; the rule for existing project files is superseded by ADR 0017
 - **Date:** 2026-11-28
 
 ## Context

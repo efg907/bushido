@@ -8,18 +8,20 @@ Engineering principles, guard hooks, and a task contract for Claude Code, in two
 ## Layout
 
 ```text
-user/.claude/       what `bushido install` puts in ~/.claude
-  rules/bushido.md    the principles, loaded in every session
-  skills/adr/         record a decision
-  skills/test/        choose and apply verification techniques; references/ per language
-  agents/reviewer.md  read-only review of a diff
-  settings.json       permission rules, merged into yours
-  settings.sandbox.json  the opt-in sandbox profile
-project/            what `bushido install <dir>` puts in a project: justfile, settings, tests rule, templates
-crates/bushido/    the binary: the five hooks and the installer (ADR 0011)
-tests/             live probes and settings invariants; the Rust tests sit beside the code
-docs/adr/          the decisions the code cites
+crates/bushido/         the binary: the five hooks, the installer and the template drift report (ADR 0011)
+  user/.claude/           the user layer it puts in ~/.claude
+    rules/bushido.md        the principles, loaded in every session
+    skills/adr/             record a decision
+    skills/test/            choose and apply verification techniques; references/ per language
+    agents/reviewer.md      read-only review of a diff
+    settings.json           permission rules, merged into yours
+    settings.sandbox.json   the opt-in sandbox profile
+  project/                the project layer `bushido add <dir>` puts in a project: justfile, settings, tests rule, templates
+tests/                  live probes and settings invariants; the Rust tests sit beside the code
+docs/adr/               the decisions the code cites
 ```
+
+The layers live inside the crate because they are embedded in the binary, and `cargo publish` packages only the crate's own directory.
 
 The repo gates itself with the contract it ships: `just check` runs `prek` (whitespace, `shellcheck`, `actionlint`, `zizmor`), the tests, `cargo fmt --check` and clippy. CI runs it on Linux and macOS.
 
@@ -28,14 +30,37 @@ The repo gates itself with the contract it ships: `just check` runs `prek` (whit
 Needs a Rust toolchain and `just`; the project `justfile` also needs `prek`.
 
 ```sh
-cargo install --path crates/bushido
-bushido install --dry-run ~/code/project   # show what would change, write nothing
-bushido install ~/code/project             # user layer + project layer
-bushido install                            # user layer only
-bushido install --with-sandbox             # also turn on the Bash sandbox (opt-in, ADR 0001)
+cargo install bushido --locked
+bushido add ~/code/project       # each project (defaults to .); sets up the user layer the first time
 ```
 
-The shipped files are embedded in the binary. Hooks are registered by absolute path to the binary that ran the install, so reinstall after moving it. A re-run that changes nothing writes nothing. A file that would change is backed up under `~/.claude/backups/bushido-<unix time>/` first. Existing project files are never overwritten. Your own keys win in `settings.json`; the hook entries bushido owns are replaced by this version's, and yours are kept (ADR 0007).
+Then, from any directory:
+
+```sh
+bushido update                   # upgrade bushido, then update the user layer and every added project
+bushido update --user            # upgrade bushido, then update the user layer only
+bushido update --project api     # update one project, by path or the last part of its path; no upgrade
+bushido update --with-sandbox    # also turn on the Bash sandbox (opt-in, ADR 0001)
+bushido update --no-upgrade      # update the layers with the bushido you have
+bushido remove api               # take a project off the list; its files stay
+```
+
+`update` runs `cargo install bushido --locked` first, and if that installed a newer bushido, the newer one writes the layers, since the layers are built into the binary (ADR 0018). It skips the upgrade, with a note, for a bushido outside Cargo's install directory, such as a development build. `add` and `update` take `--dry-run`, which writes nothing and shows what this bushido would change; `update --dry-run` also names the `cargo install` it would run first, and a newer release may change more. `~/.claude/bushido.json` lists the projects `update` walks and the version that last updated the user layer (ADR 0016). If one project fails, the others still update and the command fails at the end, naming it. `bushido status` says when the user layer is behind this bushido. An older bushido refuses to update layers a newer one wrote.
+
+The shipped files are embedded in the binary. Hooks are registered by absolute path to the binary that last updated the user layer, so run `bushido update` after moving it. A re-run that changes nothing writes nothing. A file that would change is backed up under `~/.claude/backups/bushido-<unix time>/` first, a project's under `projects/<its absolute path>/`. `add` never overwrites a project file; `update` replaces only a file you have not edited since bushido wrote it (ADR 0017). Your own keys win in `settings.json`; the hook entries bushido owns are replaced by this version's, and yours are kept (ADR 0007). Hook scripts an earlier version put in `~/.claude/hooks/` are backed up and deleted (ADR 0015).
+
+## Template drift
+
+A project records each template as it adopted it in `.claude/bushido-adopted.json`; commit it. To see where each template stands (ADR 0014):
+
+```sh
+bushido status ~/code/project            # each template: current, edited, behind, diverged, untracked or missing
+bushido diff ~/code/project              # what each template changed since you adopted it
+bushido diff ~/code/project justfile | git -C ~/code/project apply   # take a `behind` change
+bushido adopt ~/code/project justfile    # after reconciling a file by hand
+```
+
+`behind` means the template changed and your file is still the one you adopted; `bushido update` replaces it. `diverged` means both changed; `update` warns, and you reconcile the file and adopt it. A project set up before the record existed shows its customised files as `untracked` until you adopt them.
 
 ## The hooks
 
@@ -52,6 +77,12 @@ Each runs as `bushido hook <name>`, with an explicit `timeout` (ADR 0009). A hoo
 ## The project contract
 
 `just check` is the whole gate. The template runs every prek stage; add a line for any gate prek does not run. `just fix <files>` formats and autofixes. Fill in `AGENTS.md` and `.claude/invariants.md`: the installer warns while they still hold template placeholders.
+
+## Versions and releases
+
+bushido follows [Semantic Versioning](https://semver.org) as Cargo applies it: below 1.0.0 a breaking change raises the minor number and anything else the patch (ADR 0019). The versioned interface is the commands and their flags, the two files bushido keeps, and what each hook blocks or asks about. A template or rule changing is not breaking, because `update` takes it for every file you have not edited. Mark a breaking commit `feat!:` or with a `BREAKING CHANGE:` footer.
+
+On each push to `main`, release-plz opens a pull request with the next version and the changelog. Merging it publishes to crates.io, tags `v<version>` and creates the GitHub release.
 
 ## Decisions
 

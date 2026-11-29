@@ -65,13 +65,23 @@ impl BinaryPath {
 }
 
 impl BinaryPath {
+    /// The path itself.
+    #[must_use]
+    pub fn as_path(&self) -> &std::path::Path {
+        std::path::Path::new(&self.0)
+    }
+
     /// Whether the binary sits in a Cargo build directory, which `cargo clean` deletes.
     #[must_use]
     pub fn is_cargo_build_output(&self) -> bool {
         let parts: Vec<&str> = self.0.split('/').collect();
+        let profile = |part: &str| matches!(part, "debug" | "release");
         parts
             .windows(2)
-            .any(|pair| pair[0] == "target" && matches!(pair[1], "debug" | "release"))
+            .any(|pair| pair[0] == "target" && profile(pair[1]))
+            || parts
+                .windows(3)
+                .any(|three| three[0] == "target" && profile(three[2]))
     }
 }
 
@@ -443,6 +453,9 @@ mod tests {
         let at = |path: &str| BinaryPath::new(Path::new(path)).expect("a plain path");
         assert!(at("/code/bushido/target/debug/bushido").is_cargo_build_output());
         assert!(at("/code/bushido/target/release/bushido").is_cargo_build_output());
+        assert!(
+            at("/code/bushido/target/aarch64-apple-darwin/release/bushido").is_cargo_build_output()
+        );
         assert!(!at("/Users/me/.cargo/bin/bushido").is_cargo_build_output());
         assert!(!at("/opt/target/bin/bushido").is_cargo_build_output());
     }

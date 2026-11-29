@@ -1228,3 +1228,33 @@ fn status_says_where_the_user_layer_stands_against_this_binary() -> Test {
     }
     Ok(())
 }
+
+#[test]
+fn add_says_how_to_turn_on_the_commit_check_for_the_prek_configuration_it_finds() -> Test {
+    let s = sandbox()?;
+    let run = options(&s, false, false, false)?;
+    let mut out = Vec::new();
+    bushido::install::add(&run.options, &s.project, &mut out)?;
+    let shipped = String::from_utf8(out)?;
+    assert!(
+        shipped.contains("`prek install` in the project"),
+        "{shipped}"
+    );
+    assert!(s.project.join("committed.toml").is_file());
+
+    let own = s.project.with_file_name("own");
+    std::fs::create_dir_all(&own)?;
+    std::fs::write(own.join(".pre-commit-config.yaml"), "repos: []\n")?;
+    let mut out = Vec::new();
+    bushido::install::add(&run.options, &own, &mut out)?;
+    let kept = String::from_utf8(out)?;
+    assert!(
+        kept.contains("make sure your prek configuration runs the commit check"),
+        "{kept}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(own.join(".pre-commit-config.yaml"))?,
+        "repos: []\n"
+    );
+    Ok(())
+}

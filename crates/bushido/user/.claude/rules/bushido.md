@@ -45,6 +45,7 @@ Tests are the specification and the oracle. The `test` skill holds the technique
 
 ## Process
 - Small, atomic, reversible diffs: one logical change per commit.
+- Commit messages and pull request titles follow Conventional Commits. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a commit, and the rest change no behavior. Mark any change that breaks what users rely on, such as a command, a flag, a file format or an API, with `!` or a `BREAKING CHANGE:` footer; no check can tell.
 - Plan before any change that spans modules.
 - Record a decision as an ADR in `docs/adr/` when later work will cite it or it is costly to reverse. One decision per ADR.
 - When the code proves the plan wrong, stop and raise it.

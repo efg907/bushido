@@ -3,7 +3,7 @@
 Engineering principles, guard hooks, and a task contract for Claude Code, in two layers.
 
 - **User layer** (`~/.claude`, every project): the principles (`rules/bushido.md`), a read-only `reviewer` agent, two skills (`adr` for decisions, `test` for verification), and five hooks.
-- **Project layer** (one repo): `justfile` with `check`, `fix` and `test`, a project settings file, a tests rule, and templates for `AGENTS.md`, `CLAUDE.md` and `.claude/invariants.md`.
+- **Project layer** (one repo): `justfile` with `check`, `fix` and `test`, a starter prek configuration with a Conventional Commits check, a project settings file, a tests rule, and templates for `AGENTS.md`, `CLAUDE.md` and `.claude/invariants.md`.
 
 ## Layout
 
@@ -66,7 +66,7 @@ bushido adopt ~/code/project justfile    # after reconciling a file by hand
 
 | Hook | Event | Does |
 | --- | --- | --- |
-| `guard-bash` | PreToolUse(Bash) | Blocks `--no-verify`, force-push, `reset --hard`, `rm -rf` of `/` or `~`. Parses the command and checks each simple command, including those in `$(…)`, `sh -c` and `eval`. A second layer, not the boundary: a value only the shell resolves, such as `rm -rf $DIR`, passes. |
+| `guard-bash` | PreToolUse(Bash) | Blocks `--no-verify` and `git commit -n`, force-push, `reset --hard`, `rm -rf` of `/` or `~`. Parses the command and checks each simple command, including those in `$(…)`, `sh -c` and `eval`. A second layer, not the boundary: a value only the shell resolves, such as `rm -rf $DIR`, passes. |
 | `guard-oracle` | PreToolUse(Edit\|Write) | Asks before an existing test, `justfile`, CI file, gate config (`.pre-commit-config.yaml`, `deny.toml`, `clippy.toml`, `rustfmt.toml`) or `.claude/settings.json` changes. Documentation never asks. A project adds patterns in `.claude/oracle-paths`. |
 | `post-edit` | PostToolUse(Edit\|Write) | Runs `just fix <file>` if the project has it. |
 | `stop-gate` | Stop | When the working tree has changes, runs `just check` and keeps Claude working if it fails. |
@@ -78,9 +78,13 @@ Each runs as `bushido hook <name>`, with an explicit `timeout` (ADR 0009). A hoo
 
 `just check` is the whole gate. The template runs every prek stage; add a line for any gate prek does not run. `just fix <files>` formats and autofixes. Fill in `AGENTS.md` and `.claude/invariants.md`: the installer warns while they still hold template placeholders.
 
+## Commit messages
+
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/), because release-plz sets each version from them (ADR 0020). `committed.toml` holds the rules: the types `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`, a lowercase imperative description, and a subject of at most 72 columns. Run `prek install` once per clone to check each commit as you make it, and `guard-bash` keeps Claude from skipping the check with `--no-verify` or `git commit -n`. In this repository, CI checks each pull request's title and commits. A project gets `committed.toml` and a starter `.pre-commit-config.yaml` from `bushido add`, which check commits locally; one with its own `.pre-commit-config.yaml` keeps it and can take the hook from `bushido diff`. A project's pull request titles are checked only if its own CI does so.
+
 ## Versions and releases
 
-bushido follows [Semantic Versioning](https://semver.org) as Cargo applies it: below 1.0.0 a breaking change raises the minor number and anything else the patch (ADR 0019). The versioned interface is the commands and their flags, the two files bushido keeps, and what each hook blocks or asks about. A template or rule changing is not breaking, because `update` takes it for every file you have not edited. Mark a breaking commit `feat!:` or with a `BREAKING CHANGE:` footer.
+bushido follows [Semantic Versioning](https://semver.org) as Cargo applies it: below 1.0.0 a breaking change raises the minor number and anything else the patch (ADR 0019). The versioned interface is the commands and their flags, the two files bushido keeps, and what each hook blocks or asks about. A template or rule changing is not breaking, because `update` takes it for every file you have not edited. Mark a breaking commit `feat!:` or with a `BREAKING CHANGE:` footer; the commit check cannot tell for you.
 
 On each push to `main`, release-plz opens a pull request with the next version and the changelog. Merging it publishes to crates.io, tags `v<version>` and creates the GitHub release.
 

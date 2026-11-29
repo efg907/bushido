@@ -262,9 +262,22 @@ pub fn add(options: &Options, project: &Path, out: &mut impl Write) -> Result<()
         ))?;
     }
     installer.save_installation(&before, &after)?;
-    installer.finish(Some(
-        "in Claude Code, run /hooks to confirm registration, then /doctor prompt-audit in the project",
-    ))
+    let prek = project.join(Template::PrekConfig.path());
+    // In a dry run a missing configuration is one `add` would write.
+    let ships_the_hook = !exists(&prek)?
+        || std::fs::read(&prek).map_err(io_error("read", &prek))?
+            == Template::PrekConfig.text()?.as_bytes();
+    let commits = if ships_the_hook {
+        "`prek install` in the project to check each commit message".to_owned()
+    } else {
+        format!(
+            "make sure your prek configuration runs the commit check (compare it with `bushido diff {} .pre-commit-config.yaml`), then `prek install`",
+            project.display()
+        )
+    };
+    installer.finish(Some(&format!(
+        "{commits}; in Claude Code, run /hooks to confirm registration and /doctor prompt-audit in the project"
+    )))
 }
 
 /// `bushido remove`: takes a project off the list. Its files are left alone.

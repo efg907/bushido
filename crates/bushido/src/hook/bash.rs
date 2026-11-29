@@ -5,8 +5,8 @@ use super::shell::{self, Arg};
 /// Why a command was refused, and what to do instead.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Violation {
-    /// `--no-verify` skips the gate.
-    #[error("--no-verify skips the gate. Fix the failing hook instead.")]
+    /// `--no-verify`, or `git commit -n`, skips the gate.
+    #[error("--no-verify (or `git commit -n`) skips the gate. Fix the failing hook instead.")]
     NoVerify,
     /// `git push -f` or `--force`.
     #[error("Force push. Use --force-with-lease, and only on your own branch.")]
@@ -45,7 +45,9 @@ fn check_command(argv: &[Arg]) -> Result<(), Violation> {
             .any(|text| items.iter().any(|item| says(item, text)))
     };
 
-    if items.iter().any(|item| says(item, "--no-verify")) {
+    if items.iter().any(|item| says(item, "--no-verify"))
+        || positions().any(|(head, after)| says(head, "commit") && commit_skips_hooks(after))
+    {
         return Err(Violation::NoVerify);
     }
     if positions().any(|(head, after)| says(head, "push") && any_says(after, &["-f", "--force"])) {
@@ -75,6 +77,60 @@ fn check_command(argv: &[Arg]) -> Result<(), Violation> {
     Ok(())
 }
 
+/// Whether the words after `commit` hold `-n`, git's short `--no-verify`, alone or in a
+/// cluster of short flags. A flag that takes a value ends its cluster, and takes the next word
+/// when nothing follows it, so `-m -n` is a message, not the flag.
+fn commit_skips_hooks(after: &[(Option<String>, &Arg)]) -> bool {
+    const VALUE: [char; 5] = ['m', 'F', 'c', 'C', 't'];
+    const OPTIONAL_VALUE: [char; 2] = ['S', 'u'];
+    const LONG_WITH_VALUE: [&str; 12] = [
+        "--message",
+        "--file",
+        "--reedit-message",
+        "--reuse-message",
+        "--template",
+        "--author",
+        "--date",
+        "--cleanup",
+        "--fixup",
+        "--squash",
+        "--trailer",
+        "--pathspec-from-file",
+    ];
+    let mut words = after.iter().map(|item| item.0.as_deref());
+    while let Some(word) = words.next() {
+        let Some(word) = word else { continue };
+        if word == "--" {
+            return false;
+        }
+        if LONG_WITH_VALUE.contains(&word) {
+            words.next();
+            continue;
+        }
+        let Some(cluster) = word
+            .strip_prefix('-')
+            .filter(|rest| !rest.is_empty() && !rest.starts_with('-'))
+        else {
+            continue;
+        };
+        for (at, flag) in cluster.char_indices() {
+            if flag == 'n' {
+                return true;
+            }
+            if VALUE.contains(&flag) {
+                if at + flag.len_utf8() == cluster.len() {
+                    words.next();
+                }
+                break;
+            }
+            if OPTIONAL_VALUE.contains(&flag) {
+                break;
+            }
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +144,14 @@ mod tests {
             "git reset --soft HEAD~1",
             "rm -rf target",
             "cargo test --all-features",
+            "git push -n origin main",
+            "git commit -m -n",
+            "git commit -mn",
+            "git commit -am x",
+            "git commit -F -n",
+            "git commit --message -n",
+            "git commit -m x -- -n",
+            "git commit --amend --no-edit",
             "",
         ] {
             assert_eq!(check(command), Ok(()), "{command}");
@@ -102,6 +166,11 @@ mod tests {
             ("git -C . push -f", Violation::ForcePush),
             ("git commit --no-verify -m x", Violation::NoVerify),
             ("git commit -m x --no-verify", Violation::NoVerify),
+            ("git commit -n -m x", Violation::NoVerify),
+            ("git commit -nm x", Violation::NoVerify),
+            ("git commit -an -m x", Violation::NoVerify),
+            ("git -C . commit --amend -n", Violation::NoVerify),
+            ("git commit -m x -n", Violation::NoVerify),
             ("git reset --hard HEAD~1", Violation::ResetHard),
             ("rm -rf ~", Violation::RecursiveDelete),
             ("rm -rf /", Violation::RecursiveDelete),

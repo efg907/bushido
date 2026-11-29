@@ -33,11 +33,15 @@ pub enum Template {
     Invariants,
     /// `.claude/oracle-paths.example`
     OraclePaths,
+    /// `.pre-commit-config.yaml`
+    PrekConfig,
+    /// `committed.toml`
+    CommitRules,
 }
 
 impl Template {
     /// Every template, in the order they are reported.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Agents,
         Self::Claude,
         Self::Justfile,
@@ -45,6 +49,8 @@ impl Template {
         Self::TestsRule,
         Self::Invariants,
         Self::OraclePaths,
+        Self::PrekConfig,
+        Self::CommitRules,
     ];
 
     /// The path relative to the project root, which is also the template's name.
@@ -58,6 +64,8 @@ impl Template {
             Self::TestsRule => ".claude/rules/tests.md",
             Self::Invariants => ".claude/invariants.md",
             Self::OraclePaths => ".claude/oracle-paths.example",
+            Self::PrekConfig => ".pre-commit-config.yaml",
+            Self::CommitRules => "committed.toml",
         }
     }
 

@@ -1,0 +1,44 @@
+name: commits
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  # ADR 0020: a squash merge takes the title, a merge or rebase the commits, so check both,
+  # and report every message that fails, not only the first.
+  conventional:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: j178/prek-action@44924fe9ef4a6f88253c4b6b1bf11c689d3ce53d # v3.1.0
+        with:
+          install-only: true
+
+      - name: Check the title and each commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          message="$RUNNER_TEMP/message"
+          status=0
+          # A squash merge appends " (#N)" to the title, so check the subject it will write.
+          printf '%s (#%s)\n' "$TITLE" "$NUMBER" > "$message"
+          echo "title: $TITLE"
+          prek run committed --stage commit-msg --commit-msg-filename "$message" || status=1
+          for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            git log -1 --format=%B "$commit" > "$message"
+            echo "commit: $(git log -1 --format='%h %s' "$commit")"
+            prek run committed --stage commit-msg --commit-msg-filename "$message" || status=1
+          done
+          exit "$status"

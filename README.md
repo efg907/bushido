@@ -23,7 +23,7 @@ docs/adr/               the decisions the code cites
 
 The layers live inside the crate because they are embedded in the binary, and `cargo publish` packages only the crate's own directory.
 
-The repo gates itself with the contract it ships: `just check` runs `prek` (whitespace, `shellcheck`, `actionlint`, `zizmor`), the tests, `cargo fmt --check` and clippy. CI runs it on Linux and macOS.
+The repo is its own first `bushido add`: it holds the project layer it ships, `bushido status .` shows every template current or edited, and `tests/test-settings.sh` fails if one drifts or if its commit rules differ from the ones it ships. It gates itself with the contract it ships: `just check` runs `prek` (whitespace, `shellcheck`, `actionlint`, `zizmor`), the tests, `cargo fmt --check` and clippy. CI runs it on Linux and macOS.
 
 ## Install
 

@@ -16,6 +16,8 @@ repos:
       - { id: check-case-conflict }
       - { id: check-symlinks }
       - { id: check-json }
+      - { id: check-yaml }
+      - { id: check-toml }
       - { id: check-executables-have-shebangs }
       - id: check-shebang-scripts-are-executable
         exclude: ^fuzz/fuzz_targets/

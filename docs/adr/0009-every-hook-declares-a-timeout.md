@@ -7,7 +7,7 @@
 A command hook's default timeout is 600 seconds, so a hung hook stalls the session for ten minutes.
 
 ## Decision
-`settings.json` gives every bushido hook an explicit `timeout`: 10 seconds for the guards and `reinject`, 120 for `post-edit`, 600 for `stop-gate`, which runs the whole gate. The installer warns if a bushido hook in the installed file has none, and `tests/test-installer.sh` asserts it.
+The hook registry in the binary gives every bushido hook an explicit `timeout`: 10 seconds for the guards and `reinject`, 120 for `post-edit`, 600 for `stop-gate`, which runs the whole gate. The installer writes it into `settings.json`, and a test asserts each registered hook carries one.
 
 ## Alternatives
 - **The default:** unbounded in practice for a hook that only reads a command.

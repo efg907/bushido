@@ -1,6 +1,6 @@
 # ADR 0002 — `guard-bash` is a second layer that checks the command with quoted text removed
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR 0013
 - **Date:** 2026-11-28
 
 ## Context

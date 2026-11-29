@@ -46,4 +46,4 @@ End the work by saying which techniques you ran, with their results, and which y
 
 ## Languages
 
-`references/rust.md` has the Rust tools and the exact commands. For another language, find the ecosystem's tool for each row of the table from its current documentation (do not recall it), confirm it works on a small case, and then add a `references/<language>.md` so the next session starts from something verified.
+`references/rust.md` has the Rust tools and the exact commands, and `references/python.md` the Python ones. For another language, find the ecosystem's tool for each row of the table from its current documentation (do not recall it), confirm it works on a small case, and then add a `references/<language>.md` so the next session starts from something verified.

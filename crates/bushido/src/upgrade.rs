@@ -1,4 +1,5 @@
-//! The first step of `bushido update`: ask Cargo for the newest bushido (ADR 0018).
+//! The first step of `bushido update` and `bushido add`: ask Cargo for the newest bushido
+//! (ADR 0018) and for the tools the contract runs (ADR 0021).
 
 use std::cmp::Ordering;
 use std::ffi::OsString;
@@ -11,6 +12,12 @@ use crate::version::{CURRENT, Version};
 /// The command that upgrades bushido.
 pub const COMMAND: &str = "cargo install bushido --locked";
 
+/// The `cargo install` command line for `crates`.
+#[must_use]
+pub fn command(crates: &[&str]) -> String {
+    format!("cargo install {} --locked", crates.join(" "))
+}
+
 /// What the upgrade did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Upgrade {
@@ -20,32 +27,56 @@ pub enum Upgrade {
     /// layers it ships are embedded in it.
     Installed(Version),
     /// The running binary is not in Cargo's install directory: a development build, or one
-    /// installed some other way. `cargo install` would put a second bushido beside it.
+    /// installed some other way. `cargo install` would put a second bushido beside it, so it
+    /// installs only the tools.
     Elsewhere {
         /// Where Cargo installs binaries.
         install_dir: PathBuf,
     },
 }
 
+/// The command that ran Cargo, which decides how to go on without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum For {
+    /// `bushido update`, which can go on with `--no-upgrade`.
+    Update,
+    /// `bushido add`, which needs the tools it was installing.
+    Add,
+}
+
+impl std::fmt::Display for For {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Update => "pass --no-upgrade to update the layers with this bushido",
+            Self::Add => "install them another way, then run `bushido add` again",
+        })
+    }
+}
+
 /// What can stop the upgrade.
 #[derive(Debug, thiserror::Error)]
 pub enum UpgradeError {
     /// Cargo could not be started.
-    #[error(
-        "could not run `{cargo}` ({source}). Install Rust from https://rustup.rs, or pass --no-upgrade to update the layers with this bushido"
-    )]
+    #[error("could not run `{cargo}` ({source}). Install Rust from https://rustup.rs, or {next}")]
     Cargo {
         /// The program run.
         cargo: String,
+        /// How to go on without it.
+        next: For,
         /// The cause.
         #[source]
         source: std::io::Error,
     },
     /// Cargo ran and failed.
-    #[error(
-        "`{COMMAND}` failed ({0}). Fix the error it printed, or pass --no-upgrade to update the layers with this bushido"
-    )]
-    Failed(std::process::ExitStatus),
+    #[error("`{command}` failed ({status}). Fix the error it printed, or {next}")]
+    Failed {
+        /// The command run.
+        command: String,
+        /// How to go on without it.
+        next: For,
+        /// How it ended.
+        status: std::process::ExitStatus,
+    },
     /// Cargo installed a bushido older than this one, which must not write the layers.
     #[error(
         "`{COMMAND}` installed bushido {installed}, older than this bushido {current}, at {binary}. Reinstall {current} or later (`{COMMAND} --force --version {current}`, or `cargo install --path` from its source), then run `bushido update --no-upgrade`",
@@ -90,15 +121,54 @@ pub fn install_dir() -> Option<PathBuf> {
         .map(|root| root.join("bin"))
 }
 
-fn same_directory(a: &Path, b: &Path) -> bool {
-    match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
+/// Whether Cargo manages `binary`, so `cargo install bushido` replaces it.
+#[must_use]
+pub fn manages(binary: &BinaryPath, install_dir: &Path) -> bool {
+    crate::tools::in_install_dir(binary.as_path(), install_dir)
+}
+
+/// The crates one `cargo install` covers: bushido when Cargo manages it, then `tools`.
+#[must_use]
+pub fn crates<'a>(bushido: bool, tools: &[&'a str]) -> Vec<&'a str> {
+    let mut crates = Vec::new();
+    if bushido {
+        crates.push("bushido");
+    }
+    crates.extend_from_slice(tools);
+    crates
+}
+
+/// Runs `cargo install <crates> --locked`, doing nothing for no crates.
+///
+/// # Errors
+/// Returns [`UpgradeError`] when Cargo cannot run or fails.
+pub fn install(cargo: &OsString, crates: &[&str], next: For) -> Result<(), UpgradeError> {
+    if crates.is_empty() {
+        return Ok(());
+    }
+    let status = Command::new(cargo)
+        .arg("install")
+        .args(crates)
+        .arg("--locked")
+        .status()
+        .map_err(|source| UpgradeError::Cargo {
+            cargo: cargo.to_string_lossy().into_owned(),
+            next,
+            source,
+        })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(UpgradeError::Failed {
+            command: command(crates),
+            next,
+            status,
+        })
     }
 }
 
-/// Runs [`COMMAND`] with `cargo` when `binary`, the path the hooks run, is in `install_dir`,
-/// then asks that binary which version it now is.
+/// Runs `cargo install` for bushido, when Cargo manages `binary`, the path the hooks run, and
+/// for `tools`, then asks that binary which version it now is.
 ///
 /// # Errors
 /// Returns [`UpgradeError`] when Cargo cannot run or fails, installs an older bushido, or the
@@ -107,25 +177,14 @@ pub fn upgrade(
     cargo: &OsString,
     binary: &BinaryPath,
     install_dir: &Path,
+    tools: &[&str],
 ) -> Result<Upgrade, UpgradeError> {
-    let managed = binary
-        .as_path()
-        .parent()
-        .is_some_and(|here| same_directory(here, install_dir));
+    let managed = manages(binary, install_dir);
+    install(cargo, &crates(managed, tools), For::Update)?;
     if !managed {
         return Ok(Upgrade::Elsewhere {
             install_dir: install_dir.to_path_buf(),
         });
-    }
-    let status = Command::new(cargo)
-        .args(["install", "bushido", "--locked"])
-        .status()
-        .map_err(|source| UpgradeError::Cargo {
-            cargo: cargo.to_string_lossy().into_owned(),
-            source,
-        })?;
-    if !status.success() {
-        return Err(UpgradeError::Failed(status));
     }
     let installed = installed_version(binary.as_path())?;
     match installed.cmp(&CURRENT) {

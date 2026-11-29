@@ -197,7 +197,8 @@ pub fn reinject(context: &Context) -> Outcome {
     }
 }
 
-/// A project without `just`, or without a justfile, has no contract and nothing to run.
+/// A project without a justfile has no contract and nothing to run. A project with one on a
+/// machine without `just` is an error, so the gate never switches off unseen (ADR 0021).
 pub(crate) fn has_recipe(root: &Path, recipe: &str) -> Result<bool, String> {
     match Command::new("just")
         .arg("--summary")
@@ -209,9 +210,34 @@ pub(crate) fn has_recipe(root: &Path, recipe: &str) -> Result<bool, String> {
             Ok(out.status.success()
                 && just::has_recipe(&String::from_utf8_lossy(&out.stdout), recipe))
         }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            if has_justfile(root)? {
+                Err(format!(
+                    "{} has a justfile, but `just` is not installed, so its gate cannot run. Run `bushido update`, or `cargo install just --locked`",
+                    root.display()
+                ))
+            } else {
+                Ok(false)
+            }
+        }
         Err(e) => Err(format!("could not run `just --summary` ({e})")),
     }
+}
+
+/// Whether `root` holds a justfile under a name `just` reads: `justfile` or `.justfile`, in
+/// any case.
+fn has_justfile(root: &Path) -> Result<bool, String> {
+    let entries =
+        std::fs::read_dir(root).map_err(|e| format!("could not read {} ({e})", root.display()))?;
+    for entry in entries {
+        let name = entry
+            .map_err(|e| format!("could not read {} ({e})", root.display()))?
+            .file_name();
+        if name.eq_ignore_ascii_case("justfile") || name.eq_ignore_ascii_case(".justfile") {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn has_changes(root: &Path) -> Result<bool, String> {

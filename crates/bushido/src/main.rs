@@ -10,6 +10,7 @@ use bushido::hook::run::{Context, Outcome};
 use bushido::install::settings::BinaryPath;
 use bushido::install::templates::{self, Template};
 use bushido::install::{self, Options, Scope};
+use bushido::tools::{self, Found, Need, Tool};
 use bushido::upgrade::{self, Upgrade};
 use clap::{Parser, Subcommand};
 
@@ -86,9 +87,7 @@ enum Command {
 fn main() -> ExitCode {
     match Cli::parse().command {
         Command::Hook { name } => hook(name),
-        Command::Add { dry_run, project } => run(dry_run, false, |options, out| {
-            install::add(options, &project, out)
-        }),
+        Command::Add { dry_run, project } => add(dry_run, &project),
         Command::Update {
             dry_run,
             no_upgrade,
@@ -161,32 +160,106 @@ impl Update {
     }
 }
 
-/// ADR 0018: upgrade first when the user layer is in scope, then let the binary that ships the
-/// newest layers write them.
+/// Each tool the contract runs, as found on this process's `PATH`.
+fn found_tools(options: &Options) -> [(Tool, Found); 2] {
+    tools::ALL.map(|tool| {
+        let found = tools::find(&tool, &options.path, &options.cargo_bin);
+        (tool, found)
+    })
+}
+
+/// The tools to `cargo install`.
+fn to_install(found: &[(Tool, Found)], keep_current: bool) -> Vec<&'static str> {
+    found
+        .iter()
+        .filter(|(tool, found)| tools::need(tool, found, keep_current) == Need::Install)
+        .map(|(tool, _)| tool.name)
+        .collect()
+}
+
+/// Reports each tool as it stands now, leaving out the ones about to be installed. Run once,
+/// after any install, so a tool is reported once and in its final state.
+fn report_tools(options: &Options, installing: &[&str]) {
+    for (tool, found) in found_tools(options) {
+        if installing.contains(&tool.name) {
+            continue;
+        }
+        if let Some(complaint) = tools::complaint(&tool, &found) {
+            println!(" ! {complaint}");
+        }
+    }
+}
+
+fn elsewhere_note(options: &Options) {
+    println!(
+        " ! this bushido at {} is not in Cargo's install directory {}; skipped `{}`. Upgrade it the way you installed it, then run `bushido update`",
+        options.binary.as_path().display(),
+        options.cargo_bin.display(),
+        upgrade::COMMAND
+    );
+}
+
+/// ADR 0021: `add` installs the tools the contract runs when they are missing, then sets up
+/// the project.
+fn add(dry_run: bool, project: &std::path::Path) -> ExitCode {
+    let options = match options(dry_run, false) {
+        Ok(options) => options,
+        Err(message) => return exit(Err(message)),
+    };
+    let wanted = to_install(&found_tools(&options), false);
+    if dry_run {
+        if !wanted.is_empty() {
+            println!("    would run `{}`", upgrade::command(&wanted));
+        }
+        report_tools(&options, &wanted);
+    } else {
+        if let Err(error) = upgrade::install(&upgrade::cargo(), &wanted, upgrade::For::Add) {
+            return exit(Err(error));
+        }
+        report_tools(&options, &[]);
+    }
+    exit(install::add(&options, project, &mut std::io::stdout()))
+}
+
+/// ADR 0018, ADR 0021: when the user layer is in scope, upgrade bushido and the tools first,
+/// then let the binary that ships the newest layers write them, and report the tools.
 fn update(update: &Update) -> ExitCode {
     let options = match options(update.dry_run, update.with_sandbox) {
         Ok(options) => options,
         Err(message) => return exit(Err(message)),
     };
     let upgrades = !update.no_upgrade && matches!(update.scope, Scope::Everything | Scope::User);
-    if upgrades && update.dry_run {
-        println!(
-            "    would run `{}`; what follows is what this bushido would write, and a newer one may write more",
-            upgrade::COMMAND
-        );
-    } else if upgrades {
-        let Some(install_dir) = upgrade::install_dir() else {
-            return exit(Err("HOME is not set. Set it to your home directory"));
-        };
-        match upgrade::upgrade(&upgrade::cargo(), &options.binary, &install_dir) {
-            Ok(Upgrade::Current) => {}
-            Ok(Upgrade::Elsewhere { install_dir }) => println!(
-                " ! this bushido at {} is not in Cargo's install directory {}; skipped `{}`. Upgrade it the way you installed it, then run `bushido update`",
-                options.binary.as_path().display(),
-                install_dir.display(),
-                upgrade::COMMAND
-            ),
+    let managed = upgrade::manages(&options.binary, &options.cargo_bin);
+    if !upgrades {
+        report_tools(&options, &[]);
+    } else if update.dry_run {
+        let wanted = to_install(&found_tools(&options), true);
+        let crates = upgrade::crates(managed, &wanted);
+        if !crates.is_empty() {
+            println!(
+                "    would run `{}`; what follows is what this bushido would write, and a newer one may write more",
+                upgrade::command(&crates)
+            );
+        }
+        if !managed {
+            elsewhere_note(&options);
+        }
+        report_tools(&options, &wanted);
+    } else {
+        let wanted = to_install(&found_tools(&options), true);
+        match upgrade::upgrade(
+            &upgrade::cargo(),
+            &options.binary,
+            &options.cargo_bin,
+            &wanted,
+        ) {
+            Ok(Upgrade::Current) => report_tools(&options, &[]),
+            Ok(Upgrade::Elsewhere { .. }) => {
+                elsewhere_note(&options);
+                report_tools(&options, &[]);
+            }
             Ok(Upgrade::Installed(version)) => {
+                // The new binary reports the tools, as they stand after this install.
                 println!("==> bushido {version} installed; it updates the layers");
                 let user_only = matches!(update.scope, Scope::User);
                 return relaunch(options.binary.as_path(), &update.layers_only(user_only));
@@ -194,9 +267,11 @@ fn update(update: &Update) -> ExitCode {
             Err(error) => return exit(Err(error)),
         }
     }
-    run(update.dry_run, update.with_sandbox, |options, out| {
-        install::update(options, &update.scope, out)
-    })
+    exit(install::update(
+        &options,
+        &update.scope,
+        &mut std::io::stdout(),
+    ))
 }
 
 fn relaunch(binary: &std::path::Path, args: &[&str]) -> ExitCode {
@@ -249,6 +324,9 @@ fn options(dry_run: bool, sandbox: bool) -> Result<Options, String> {
         sandbox,
         binary: BinaryPath::new(&exe).map_err(|e| e.to_string())?,
         stamp,
+        path: std::env::var_os("PATH").unwrap_or_default(),
+        cargo_bin: upgrade::install_dir()
+            .ok_or("HOME is not set. Set it to your home directory")?,
     })
 }
 

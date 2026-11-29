@@ -311,3 +311,33 @@ fn a_machine_without_just_has_no_contract_and_a_broken_just_is_an_error() -> Tes
     assert!(stderr(&out).contains("could not run `just --summary`"));
     Ok(())
 }
+
+#[test]
+fn a_project_with_a_justfile_on_a_machine_without_just_is_told_how_to_install_it() -> Test {
+    let empty = tempfile::tempdir()?;
+    for justfile in ["justfile", "Justfile", ".justfile"] {
+        let dir = project()?;
+        std::fs::write(dir.path().join(justfile), "check:\n    @true\n")?;
+        let out = run_with_path(
+            "post-edit",
+            dir.path(),
+            &edit(dir.path(), "src/lib.rs"),
+            empty.path().as_os_str(),
+        )?;
+        assert_eq!(out.status.code(), Some(2), "{justfile}: {}", stderr(&out));
+        assert!(
+            stderr(&out).contains("`just` is not installed"),
+            "{}",
+            stderr(&out)
+        );
+        assert!(stderr(&out).contains("bushido update"), "{}", stderr(&out));
+        let out = run_with_path(
+            "stop-gate",
+            dir.path(),
+            &json!({}),
+            empty.path().as_os_str(),
+        )?;
+        assert_eq!(out.status.code(), Some(2), "{justfile}: {}", stderr(&out));
+    }
+    Ok(())
+}

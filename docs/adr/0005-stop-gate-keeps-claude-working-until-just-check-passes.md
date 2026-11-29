@@ -1,6 +1,6 @@
 # ADR 0005 — `stop-gate` keeps Claude working until `just check` passes
 
-- **Status:** Accepted
+- **Status:** Accepted; ADR 0021: a project with a justfile on a machine without `just` is an error, not a project without the recipe
 - **Date:** 2026-11-28
 
 ## Context

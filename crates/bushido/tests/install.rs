@@ -16,18 +16,62 @@ struct Sandbox {
     _root: tempfile::TempDir,
     claude: PathBuf,
     project: PathBuf,
+    /// A `PATH` holding only fake `just` and `prek` that report tested versions (ADR 0021).
+    tools: PathBuf,
+}
+
+/// Writes an executable `name` into `dir` that prints `version_line` for `--version`, and
+/// lists recipes as `just --summary` does.
+fn fake_tool(dir: &Path, name: &str, version_line: &str) -> Test {
+    script(
+        &dir.join(name),
+        &format!(
+            "case \"$1\" in --version) echo '{version_line}';; --summary) echo 'check fix test';; esac"
+        ),
+    )
+}
+
+fn script(path: &Path, body: &str) -> Test {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::write(path, format!("#!/bin/sh\n{body}\n"))?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+    Ok(())
+}
+
+/// The `bushido` binary with `home` as its home, tested `just` and `prek` alone on its `PATH`,
+/// and a Cargo that refuses, so a command line test never installs anything into the machine
+/// running it (ADR 0021).
+fn cli(home: &Path) -> Result<std::process::Command, Box<dyn Error>> {
+    let tools = home.join("tools");
+    std::fs::create_dir_all(&tools)?;
+    fake_tool(&tools, "just", "just 1.59.0")?;
+    fake_tool(&tools, "prek", "prek 0.5.12")?;
+    let cargo = home.join("cargo");
+    script(&cargo, "echo 'a test ran cargo; it must not' >&2\nexit 97")?;
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_bushido"));
+    command
+        .env("HOME", home)
+        .env("PATH", &tools)
+        .env("CARGO", &cargo)
+        .env("CARGO_INSTALL_ROOT", home.join("cargo-root"));
+    Ok(command)
 }
 
 fn sandbox() -> Result<Sandbox, Box<dyn Error>> {
     let root = tempfile::tempdir()?;
     let claude = root.path().join("home/.claude");
     let project = root.path().join("proj");
+    let tools = root.path().join("tools");
     std::fs::create_dir_all(&claude)?;
     std::fs::create_dir_all(&project)?;
+    std::fs::create_dir_all(&tools)?;
+    fake_tool(&tools, "just", "just 1.59.0")?;
+    fake_tool(&tools, "prek", "prek 0.5.12")?;
     Ok(Sandbox {
         _root: root,
         claude,
         project,
+        tools,
     })
 }
 
@@ -50,6 +94,8 @@ fn options(
             sandbox: with_sandbox,
             binary: BinaryPath::new(Path::new("/opt/bin/bushido"))?,
             stamp: "t0".into(),
+            path: sandbox.tools.clone().into_os_string(),
+            cargo_bin: sandbox.tools.with_file_name("cargo-bin"),
         },
         project: with_project.then(|| sandbox.project.clone()),
     })
@@ -350,20 +396,15 @@ fn a_binary_in_a_build_directory_is_warned_about() -> Test {
 #[test]
 fn the_cli_installs_into_home_and_a_dry_run_leaves_it_empty() -> Test {
     let home = tempfile::tempdir()?;
-    let bin = env!("CARGO_BIN_EXE_bushido");
-    let dry = std::process::Command::new(bin)
-        .args(["update", "--dry-run"])
-        .env("HOME", home.path())
-        .output()?;
+    let dry = cli(home.path())?.args(["update", "--dry-run"]).output()?;
     assert!(
         dry.status.success(),
         "{}",
         String::from_utf8_lossy(&dry.stderr)
     );
     assert!(!home.path().join(".claude").exists());
-    let real = std::process::Command::new(bin)
+    let real = cli(home.path())?
         .args(["update", "--no-upgrade"])
-        .env("HOME", home.path())
         .output()?;
     assert!(
         real.status.success(),
@@ -616,11 +657,9 @@ fn the_users_own_hook_scripts_are_kept() -> Test {
 fn the_cli_reports_status_and_refuses_an_unknown_template() -> Test {
     let project = tempfile::tempdir()?;
     let home = tempfile::tempdir()?;
-    let bin = env!("CARGO_BIN_EXE_bushido");
-    let shown = std::process::Command::new(bin)
+    let shown = cli(home.path())?
         .arg("status")
         .current_dir(project.path())
-        .env("HOME", home.path())
         .output()?;
     assert!(
         shown.status.success(),
@@ -628,20 +667,18 @@ fn the_cli_reports_status_and_refuses_an_unknown_template() -> Test {
         String::from_utf8_lossy(&shown.stderr)
     );
     assert!(String::from_utf8(shown.stdout)?.contains("missing   justfile"));
-    let refused = std::process::Command::new(bin)
+    let refused = cli(home.path())?
         .args(["adopt", ".", "README.md"])
         .current_dir(project.path())
-        .env("HOME", home.path())
         .output()?;
     assert!(!refused.status.success());
     assert!(
         String::from_utf8(refused.stderr)?.contains("AGENTS.md"),
         "lists the templates"
     );
-    let missing = std::process::Command::new(bin)
+    let missing = cli(home.path())?
         .args(["adopt", ".", "AGENTS.md"])
         .current_dir(project.path())
-        .env("HOME", home.path())
         .output()?;
     assert!(!missing.status.success());
     assert!(String::from_utf8(missing.stderr)?.contains("bushido add"));
@@ -1020,13 +1057,8 @@ fn a_corrupt_newer_or_relative_list_is_refused_with_a_fix() -> Test {
 fn a_listed_name_wins_over_an_unrelated_directory_of_the_same_name() -> Test {
     let home = tempfile::tempdir()?;
     let elsewhere = tempfile::tempdir()?;
-    let bin = env!("CARGO_BIN_EXE_bushido");
-    let bushido = |args: &[&str], dir: &Path| {
-        std::process::Command::new(bin)
-            .args(args)
-            .env("HOME", home.path())
-            .current_dir(dir)
-            .output()
+    let bushido = |args: &[&str], dir: &Path| -> Result<std::process::Output, Box<dyn Error>> {
+        Ok(cli(home.path())?.args(args).current_dir(dir).output()?)
     };
     let api = elsewhere.path().join("code/api");
     let cwd = elsewhere.path().join("work");
@@ -1256,5 +1288,39 @@ fn add_says_how_to_turn_on_the_commit_check_for_the_prek_configuration_it_finds(
         std::fs::read_to_string(own.join(".pre-commit-config.yaml"))?,
         "repos: []\n"
     );
+    Ok(())
+}
+
+#[test]
+fn status_reports_a_missing_or_too_old_tool() -> Test {
+    let s = sandbox()?;
+    let report = |s: &Sandbox| -> Result<String, Box<dyn Error>> {
+        let mut out = Vec::new();
+        bushido::install::status(
+            &options(s, false, false, false)?.options,
+            &s.project,
+            &mut out,
+        )?;
+        Ok(String::from_utf8(out)?)
+    };
+    let warnings = |shown: &str| -> Vec<String> {
+        shown
+            .lines()
+            .filter(|line| {
+                line.starts_with(" ! ") && (line.contains("just") || line.contains("prek"))
+            })
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        warnings(&report(&s)?),
+        Vec::<String>::new(),
+        "tested versions are fine"
+    );
+    std::fs::remove_file(s.tools.join("just"))?;
+    fake_tool(&s.tools, "prek", "prek 0.5.0")?;
+    let shown = report(&s)?;
+    assert!(shown.contains("just is not installed"), "{shown}");
+    assert!(shown.contains("prek 0.5.0"), "{shown}");
     Ok(())
 }

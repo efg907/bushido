@@ -27,11 +27,11 @@ The repo is its own first `bushido add`: it holds the project layer it ships, `b
 
 ## Install
 
-Needs a Rust toolchain and `just`; the project `justfile` also needs `prek`.
+Needs a Rust toolchain. bushido installs the two tools the contract runs, `just` and `prek`, with `cargo install` when they are missing (ADR 0021).
 
 ```sh
 cargo install bushido --locked
-bushido add ~/code/project       # each project (defaults to .); sets up the user layer the first time
+bushido add ~/code/project       # each project (defaults to .); sets up the user layer and the tools the first time
 ```
 
 Then, from any directory:
@@ -45,7 +45,7 @@ bushido update --no-upgrade      # update the layers with the bushido you have
 bushido remove api               # take a project off the list; its files stay
 ```
 
-`update` runs `cargo install bushido --locked` first, and if that installed a newer bushido, the newer one writes the layers, since the layers are built into the binary (ADR 0018). It skips the upgrade, with a note, for a bushido outside Cargo's install directory, such as a development build. `add` and `update` take `--dry-run`, which writes nothing and shows what this bushido would change; `update --dry-run` also names the `cargo install` it would run first, and a newer release may change more. `~/.claude/bushido.json` lists the projects `update` walks and the version that last updated the user layer (ADR 0016). If one project fails, the others still update and the command fails at the end, naming it. `bushido status` says when the user layer is behind this bushido. An older bushido refuses to update layers a newer one wrote.
+`update` runs `cargo install bushido --locked` first, and if that installed a newer bushido, the newer one writes the layers, since the layers are built into the binary (ADR 0018). It skips the upgrade, with a note, for a bushido outside Cargo's install directory, such as a development build. The same `cargo install` installs `just` or `prek` when either is missing and keeps them current when Cargo installed them; a copy from Homebrew or elsewhere is left alone, and reported if it is older than the version bushido is tested with (`just` 1.45.0, `prek` 0.5.12). A hook in a project with a justfile refuses, with the fix, on a machine without `just`. `add` and `update` take `--dry-run`, which writes nothing and shows what this bushido would change; `update --dry-run` also names the `cargo install` it would run first, and a newer release may change more. `~/.claude/bushido.json` lists the projects `update` walks and the version that last updated the user layer (ADR 0016). If one project fails, the others still update and the command fails at the end, naming it. `bushido status` says when the user layer is behind this bushido. An older bushido refuses to update layers a newer one wrote.
 
 The shipped files are embedded in the binary. Hooks are registered by absolute path to the binary that last updated the user layer, so run `bushido update` after moving it. A re-run that changes nothing writes nothing. A file that would change is backed up under `~/.claude/backups/bushido-<unix time>/` first, a project's under `projects/<its absolute path>/`. `add` never overwrites a project file; `update` replaces only a file you have not edited since bushido wrote it (ADR 0017). Your own keys win in `settings.json`; the hook entries bushido owns are replaced by this version's, and yours are kept (ADR 0007). Hook scripts an earlier version put in `~/.claude/hooks/` are backed up and deleted (ADR 0015).
 

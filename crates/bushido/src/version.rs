@@ -31,6 +31,18 @@ const _: () = assert!(
     "bushido releases carry no pre-release part (ADR 0019)"
 );
 
+impl Version {
+    /// `major.minor.patch`.
+    #[must_use]
+    pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
+        Self {
+            major,
+            minor,
+            patch,
+        }
+    }
+}
+
 /// The version of this binary, checked when it is compiled.
 pub const CURRENT: Version = Version {
     major: digits(env!("CARGO_PKG_VERSION_MAJOR")),

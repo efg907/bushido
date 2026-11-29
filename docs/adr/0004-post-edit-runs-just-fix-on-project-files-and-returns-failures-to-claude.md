@@ -1,6 +1,6 @@
 # ADR 0004 — `post-edit` runs `just fix` on project files and returns failures to Claude
 
-- **Status:** Accepted
+- **Status:** Accepted; ADR 0021: a project with a justfile on a machine without `just` is an error, not a project without the recipe
 - **Date:** 2026-11-28
 
 ## Context

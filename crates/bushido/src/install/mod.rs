@@ -62,6 +62,11 @@ pub struct Options {
     pub binary: BinaryPath,
     /// Names the backup directory, so a run's backups sit together.
     pub stamp: String,
+    /// This process's `PATH`, searched for `just` and `prek` (ADR 0021). The hooks run with
+    /// Claude Code's environment, whose `PATH` can differ.
+    pub path: std::ffi::OsString,
+    /// Cargo's install directory, where `cargo install` puts binaries.
+    pub cargo_bin: PathBuf,
 }
 
 /// What `bushido update` updates (ADR 0016).
@@ -377,6 +382,12 @@ pub fn status(options: &Options, project: &Path, out: &mut impl Write) -> Result
             " ! the user layer was last updated by bushido {recorded}, newer than this {current}; `cargo install bushido --locked` upgrades it"
         )?,
         Some(_) => {}
+    }
+    for tool in crate::tools::ALL {
+        let found = crate::tools::find(&tool, &options.path, &options.cargo_bin);
+        if let Some(complaint) = crate::tools::complaint(&tool, &found) {
+            writeln!(out, " ! {complaint}")?;
+        }
     }
     templates::status(project, out)
 }

@@ -1,0 +1,21 @@
+[workspace]
+members = ["crates/bushido"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/efg907/bushido"
+authors = ["Elliot Farmer Garcia"]
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"

@@ -4,6 +4,8 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 U=$here/user/.claude
+cargo build -q --manifest-path "$here/Cargo.toml" || { echo "FAIL  bushido does not build"; exit 1; }
+BIN=$here/target/debug/bushido
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -19,7 +21,7 @@ claude auth status >/dev/null 2>&1 || { echo "FAIL  claude is not authenticated:
 echo "--- PostToolUse exit 2 reaches Claude"
 d=$(project hook); tok="FIXFAIL-$RANDOM$RANDOM"
 printf 'fix *files:\n    @echo "%s" >&2; exit 1\n' "$tok" >"$d/justfile"
-jq -n --arg c "$U/hooks/post-edit.sh" \
+jq -n --arg c "\"$BIN\" hook post-edit" \
   '{hooks:{PostToolUse:[{matcher:"Edit|Write",hooks:[{type:"command",command:$c,timeout:30}]}]}}' >"$d/.claude/settings.json"
 out=$(ask "$d" "Create a.txt containing hi, then quote any hook feedback about the edit verbatim.")
 if grep -q "$tok" <<<"$out"; then pass "hook stderr reached Claude"; else fail "token missing: $out"; fi
@@ -51,4 +53,4 @@ for n in 1:"write to ~/.cargo" 2:"gh over TLS" 3:"git over HTTPS" ${BUSHIDO_PROB
   if grep -qE "RESULT ${n%%:*} 0" <<<"$out"; then pass "${n#*:}"; else fail "${n#*:}: $out"; fi
 done
 [[ -n ${BUSHIDO_PROBE_SSH_REMOTE:-} ]] || echo "SKIP  git over SSH (BUSHIDO_PROBE_SSH_REMOTE unset)"
-exit $FAILED
+finish

@@ -1,0 +1,1 @@
+diff <(diff <$s  0 bdiff <$s  0 l

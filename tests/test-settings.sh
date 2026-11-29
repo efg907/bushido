@@ -13,4 +13,4 @@ then pass "Read(!.env.example) follows Read(.env.*) in deny"; else fail "carve-o
 # ADR 0001
 if jq -e '.sandbox.filesystem.allowWrite == ["~/.cargo"] and .sandbox.excludedCommands == ["gh *"]' "$U/settings.sandbox.json" >/dev/null
 then pass "sandbox allows ~/.cargo writes and excludes gh"; else fail "sandbox settings drifted from ADR 0001"; fi
-exit $FAILED
+finish

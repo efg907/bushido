@@ -2,13 +2,12 @@ name: commits
 
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize]
 
 permissions: {}
 
 jobs:
-  # ADR 0020: a squash merge takes the title, a merge or rebase the commits, so check both,
-  # and report every message that fails, not only the first.
+  # ADR 0020: this repository merges by rebase, so each commit lands as written. Check every
+  # one, and report every message that fails, not only the first.
   conventional:
     runs-on: ubuntu-latest
     permissions:
@@ -23,19 +22,13 @@ jobs:
         with:
           install-only: true
 
-      - name: Check the title and each commit
+      - name: Check each commit
         env:
-          TITLE: ${{ github.event.pull_request.title }}
-          NUMBER: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           message="$RUNNER_TEMP/message"
           status=0
-          # A squash merge appends " (#N)" to the title, so check the subject it will write.
-          printf '%s (#%s)\n' "$TITLE" "$NUMBER" > "$message"
-          echo "title: $TITLE"
-          prek run committed --stage commit-msg --commit-msg-filename "$message" || status=1
           for commit in $(git rev-list --no-merges "$BASE..$HEAD"); do
             git log -1 --format=%B "$commit" > "$message"
             echo "commit: $(git log -1 --format='%h %s' "$commit")"

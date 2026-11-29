@@ -23,11 +23,11 @@ Engineering principles, guard hooks and a task contract for Claude Code, shipped
 - The published crate builds from its own files — enforced by `cargo package` in `just check`.
 - A guard that cannot parse its input refuses (ADR 0012) — enforced by `every_guard_fails_closed_on_input_it_cannot_parse`.
 - Merging settings twice is merging once, and the user's own keys and hooks survive — enforced by property tests in `install/settings.rs`.
-- No test touches the real `~/.claude`: every test runs against a temporary home — enforced by review.
+- No test touches the machine running it: every test uses a temporary home, and a command line test also gets its own `PATH` and a Cargo that refuses — enforced by review and by `cli()` in `tests/install.rs`.
 - This repository is a clean bushido project: no template is `behind`, `diverged`, `untracked` or `missing` — enforced by `tests/test-settings.sh`.
 
 ## Conventions
-- Commit messages and pull request titles follow Conventional Commits (ADR 0020); they set the next version (ADR 0019).
+- Every commit follows Conventional Commits, and pull requests merge by rebase, so each commit lands as written (ADR 0020); the commits set the next version (ADR 0019). Fold a fix to an earlier commit on the branch into it before merging.
 - Errors name what failed and how to fix it. Comments are rare and cite an ADR.
 - Write each Markdown paragraph or list item on one line.
 

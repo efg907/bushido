@@ -7,13 +7,14 @@ check:
     cargo clippy --workspace --all-targets --locked -- -D warnings
     cargo package -p bushido --locked --allow-dirty --quiet
 
+# ADR 0010
 fix +files:
     prek run --files {{files}} >/dev/null || prek run --files {{files}}
 
-test:
+test filter="":
     ./tests/test-settings.sh
-    cargo nextest run --workspace --locked
-    cargo test --doc --workspace --locked
+    cargo nextest run --workspace --locked {{filter}}
+    cargo test --doc --workspace --locked {{filter}}
 
 probe:
     ./tests/probe.sh

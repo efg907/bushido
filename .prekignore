@@ -1,0 +1,3 @@
+# The project layer bushido ships, including its prek configuration, is a template, not a
+# project of this repository; the root hooks still check its files.
+crates/bushido/project/

@@ -1,0 +1,5 @@
+# Extra paths that count as the oracle for this project: changing an existing file that
+# matches asks a human first. One extended regex per line, matched against the path
+# relative to the project. Copy to `oracle-paths` to use.
+(^|/)benches/
+(^|/)fuzz/fuzz_targets/

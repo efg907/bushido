@@ -13,10 +13,14 @@ export HOME=$T/home GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILIN
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 mkdir -p "$HOME"
 
-# A PATH with only what the hooks need and no `just`.
-nojust=$T/nojust
-mkdir -p "$nojust"
-for tool in bash jq git cat sed tail find mktemp rm cp dirname env; do ln -s "$(command -v "$tool")" "$nojust/$tool"; done
+# Hooks run under macOS's /bin/bash 3.2 where it exists, so a newer bash feature fails here.
+hookbash=/bin/bash
+[[ -x $hookbash ]] || hookbash=$(command -v bash)
+# PATHs with only what the hooks need, less `just` or `jq`.
+nojust=$T/nojust nojq=$T/nojq
+mkdir -p "$nojust" "$nojq"
+for tool in jq git cat sed tail find mktemp rm cp dirname basename env grep; do ln -s "$(command -v "$tool")" "$nojust/$tool"; done
+for tool in just git cat sed tail find mktemp rm cp dirname basename env grep; do ln -s "$(command -v "$tool")" "$nojq/$tool"; done
 
 project() { # project JUSTFILE: a new git repository holding JUSTFILE as its justfile
   local dir
@@ -27,7 +31,7 @@ project() { # project JUSTFILE: a new git repository holding JUSTFILE as its jus
 
 # hook NAME DIR INPUT: run hook NAME in project DIR; sets CODE, OUT and ERR.
 hook() {
-  OUT=$(cd "$2" && CLAUDE_PROJECT_DIR=$2 "$H/$1.sh" <<<"$3" 2>"$T/err")
+  OUT=$(cd "$2" && CLAUDE_PROJECT_DIR=$2 "$hookbash" "$H/$1.sh" <<<"$3" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -164,7 +168,7 @@ d=$(project '')
 hook post-edit "$d" "$(write "$d/a.txt" hi)"
 allows "a project without a justfile has no contract"
 d=$(project $'fix *files:\n    @true')
-OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$H/post-edit.sh" <<<"$(write "$d/a.txt" hi)" 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
+OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$hookbash" "$H/post-edit.sh" <<<"$(write "$d/a.txt" hi)" 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
 expect "a justfile without just is refused" 2 "\`just\` is not installed"
 
 echo "--- stop-gate"
@@ -211,7 +215,7 @@ d=$(project $'check:\n    @true\n\nbroken recipe here')
 hook stop-gate "$d" '{}'
 expect "a justfile that does not parse is refused" 2 "does not parse"
 d=$(project $'check:\n    @true')
-OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$H/stop-gate.sh" <<<'{}' 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
+OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$hookbash" "$H/stop-gate.sh" <<<'{}' 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
 expect "a justfile without just is refused" 2 "\`just\` is not installed"
 d=$(project $'check:\n    @echo PARENTGATE; exit 1')
 mkdir -p "$d/child" && git -C "$d/child" init -q
@@ -225,5 +229,12 @@ echo "--- post-edit, continued"
 d=$(project $'fix *files:\n    @true\n\nbroken recipe here')
 hook post-edit "$d" "$(write "$d/a.txt" hi)"
 expect "a justfile that does not parse is refused" 2 "does not parse"
+
+hook post-edit "$d" 'not json'
+expect "input it cannot read is refused" 2 "hook input is not the JSON"
+for name in session-start guard-oracle post-edit stop-gate; do
+  OUT=$(cd "$d" && PATH=$nojq CLAUDE_PROJECT_DIR=$d "$hookbash" "$H/$name.sh" <<<'{}' 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
+  expect "$name refuses on a machine without jq" 2 "jq is not installed"
+done
 
 finish

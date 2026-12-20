@@ -7,10 +7,12 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 - `just fix <files>`: format and autofix the given files.
 - `just test`: the hook tests.
 - `just probe`: a live `claude -p` with the plugin loaded. It calls the model.
+- `just protect`: apply the GitHub ruleset and merge settings to this repository.
 
 ## Layout
 - `plugin/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share.
 - `plugin/principles.md`: injected at every session start, compaction included. It must stay under 10,000 characters.
+- `plugin/skills/init/github/`: the ruleset, `protect.sh`, the pull request title check and `committed.toml`, shared by this repository and every project `init` sets up. `tests/hooks.sh` checks that this repository's copies match.
 - `plugin/skills/`: `plan` (design a feature and split it into tasks for a smaller model), `test` (verification techniques) and `init` (set up the contract in a project).
 - `tests/hooks.sh`: the behavior specification of the hooks. Treat it as the oracle.
 - `.claude-plugin/marketplace.json`: the local marketplace this machine installs from.
@@ -22,6 +24,7 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 - The hooks run on macOS's `/bin/bash` 3.2: no `mapfile`, associative arrays or `${var,,}`. Enforced by `tests/hooks.sh`, which runs every hook under `/bin/bash`.
 
 ## Conventions
+- Nothing is pushed to `main`: a GitHub ruleset refuses it. Work on a branch, open a pull request with a Conventional Commit title, and squash-merge it once CI and the title check pass. `just protect` re-applies the ruleset and merge settings.
 - Write each Markdown paragraph or list item on one line.
 
 ## Gotchas

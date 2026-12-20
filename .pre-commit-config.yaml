@@ -1,4 +1,5 @@
-default_install_hook_types: [pre-commit, pre-push]
+# `prek install` also installs the commit-msg hook that checks each commit against committed.toml.
+default_install_hook_types: [pre-commit, pre-push, commit-msg]
 
 repos:
   - repo: builtin
@@ -27,6 +28,17 @@ repos:
     rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
     hooks:
       - id: actionlint
+
+  - repo: https://github.com/crate-ci/committed
+    rev: 02af07ed1d11ad69a96ab75f08c9831a4e2c00da # frozen: v1.1.12
+    hooks:
+      - id: committed
+      # A squash merge lands the pull request title; CI checks it with this (pr-title.yml).
+      - id: committed
+        alias: committed-title
+        name: committed (pull request title)
+        args: [--commit-file]
+        stages: [manual]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: 06a39750ec31860bb44f2acf67182c40016cd1e7 # frozen: v1.32.0

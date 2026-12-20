@@ -237,4 +237,31 @@ for name in session-start guard-oracle post-edit stop-gate; do
   expect "$name refuses on a machine without jq" 2 "jq is not installed"
 done
 
+echo "--- landing on GitHub"
+G=$here/plugin/skills/init/github
+for pair in "pr-title.yml:.github/workflows/pr-title.yml" "committed.toml:committed.toml"; do
+  if cmp -s "$G/${pair%%:*}" "$here/${pair#*:}"; then pass "this repository's ${pair#*:} is the one init ships"
+  else fail "${pair#*:} differs from plugin/skills/init/github/${pair%%:*}; make them the same"; fi
+done
+fake=$T/fakegh
+mkdir -p "$fake"
+cat >"$fake/gh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GH_LOG"
+if [[ $* == *--input* ]]; then cat >>"$GH_LOG"; fi
+if [[ $* == "api repos/o/r/rulesets --jq"* ]]; then echo "${GH_RULESET_ID:-}"; fi
+EOF
+chmod +x "$fake/gh"
+protect() { GH_LOG=$T/gh.log PATH=$fake:$PATH "$G/protect.sh" "$@" >/dev/null 2>"$T/err"; }
+: >"$T/gh.log"; GH_RULESET_ID=42 protect o/r 'check (ubuntu-latest)' title
+log=$(<"$T/gh.log")
+if [[ $log == *"--method PUT repos/o/r/rulesets/42"* ]]; then pass "protect.sh updates the ruleset named main"; else fail "protect.sh did not PUT ruleset 42: $log"; fi
+if [[ $log == *"allow_rebase_merge=false"* && $log == *"allow_merge_commit=false"* && $log == *"squash_merge_commit_title=PR_TITLE"* ]]; then pass "protect.sh allows squash merges only, titled by the pull request"; else fail "protect.sh merge settings wrong: $log"; fi
+body=$(sed -n '/^{/,$p' "$T/gh.log")
+if jq -e '[.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[] | .context] == ["check (ubuntu-latest)", "title"]' <<<"$body" >/dev/null; then pass "protect.sh requires the named checks"; else fail "protect.sh required checks wrong: $body"; fi
+if jq -e '([.rules[].type] | contains(["required_linear_history", "required_signatures", "pull_request", "non_fast_forward"])) and .bypass_actors == [] and (.rules[] | select(.type == "pull_request") | .parameters.allowed_merge_methods) == ["squash"]' <<<"$body" >/dev/null; then pass "the ruleset forbids direct pushes and needs linear, signed history, with no bypass"; else fail "ruleset rules wrong: $body"; fi
+: >"$T/gh.log"; GH_RULESET_ID='' protect o/r title
+if grep -q -- "--method POST repos/o/r/rulesets" "$T/gh.log"; then pass "protect.sh creates the ruleset when there is none"; else fail "protect.sh did not POST: $(<"$T/gh.log")"; fi
+if "$G/protect.sh" o/r >/dev/null 2>&1; then fail "protect.sh ran without a required check"; else pass "protect.sh refuses without a required check"; fi
+
 finish

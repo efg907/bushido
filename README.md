@@ -5,7 +5,7 @@ A personal Claude Code plugin for writing better code through discipline. It hol
 - **Principles** (`plugin/principles.md`), injected at every session start and after compaction.
 - **A gate**: each project's `just check` runs before Claude stops, and `just fix <file>` runs after each edit.
 - **An oracle guard**: an edit that weakens a test, or any change to a gate file, asks first. Adding tests never asks.
-- **Two skills**: `/bushido:test` (choose and apply verification techniques) and `/bushido:init` (set up the `just` contract in a project).
+- **Three skills**: `/bushido:plan` (design a feature on Opus and split it into tasks a smaller model can build from the task alone), `/bushido:test` (choose and apply verification techniques) and `/bushido:init` (set up the `just` contract in a project).
 
 ## Install
 

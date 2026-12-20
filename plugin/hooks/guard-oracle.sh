@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # PreToolUse(Edit|Write): ask before an edit weakens the oracle. In a test, that is a line removed
 # or changed, or a skip marker added: new tests and new assertions are free. In a gate file, it is
-# any change.
+# any change. A project lists more test paths in `.claude/oracle-paths`, one extended regular
+# expression per line, matched case-insensitively against the path from the project root; `#`
+# starts a comment line.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -13,12 +15,37 @@ root=${CLAUDE_PROJECT_DIR:-$PWD}
 relative=${file#"$root"/}
 
 case $relative in *.md) exit 0 ;; esac
-gate='(^|/)\.?justfile$|^\.github/workflows/|(^|/)(\.pre-commit-config\.yaml|deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json)$'
+gate='(^|/)\.?justfile$|^\.github/workflows/|(^|/)(\.pre-commit-config\.yaml|deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json|\.claude/oracle-paths)$'
 tests='(^|/)(tests?|__tests__|spec)/|(^|/)tests\.rs$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|(^|/)(test_[^/]+|conftest)\.py$'
+# Whether the project lists $relative in .claude/oracle-paths. It runs inside an `elif`, where
+# `set -e` and the ERR trap are off, so every failure is handled here.
+listed() {
+  local paths=$root/.claude/oracle-paths line n=0 status found=1
+  [[ -e $paths ]] || return 1
+  [[ -f $paths && -r $paths ]] ||
+    die "$paths exists but is not a readable file, so the project's protected paths cannot be read. Make it a file of extended regular expressions, one per line, or remove it"
+  while IFS= read -r line || [[ -n $line ]]; do
+    n=$((n + 1))
+    line=${line%$'\r'}
+    # Skipped before matching: an empty pattern is an error, and a blank one matches every path.
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    # Status 2 is an invalid pattern, which bash 3.2 does not report through ERR: read it here.
+    set +e
+    [[ $relative =~ $line ]]
+    status=$?
+    set -e
+    ((status != 2)) ||
+      die "line $n of $paths is not an extended regular expression ($line), so the project's protected paths cannot be checked. Fix or remove that line"
+    # No early return: every line is checked on every call, so a bad one is never hidden.
+    ((status != 0)) || found=0
+  done <"$paths"
+  return "$found"
+}
+
 shopt -s nocasematch
 if [[ $relative =~ $gate ]]; then
   scope='gate'
-elif [[ $relative =~ $tests ]]; then
+elif [[ $relative =~ $tests ]] || listed; then
   scope='test'
 elif [[ $relative == *.rs ]]; then
   scope='inline' # the file's `#[cfg(test)]` and what follows it

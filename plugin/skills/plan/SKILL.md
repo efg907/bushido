@@ -59,4 +59,8 @@ Choose the technique per row from `/bushido:test`: a parser gets fixtures and a 
 ## 4. Check, then file
 1. Read each task as its implementer would. Could you do it with no question? Does every symbol it names exist (check with `rg`) or come from an earlier task? Apply the split rules again to the written task, and split any that breaks one.
 2. Show the owner the design, the alternatives that lost, and the ordered task list. In plan mode this is the plan file.
-3. On their yes, file the tasks in the project's issue tracker in order. Put the design and its rejected alternatives in a parent issue, and link each task to it and to the tasks it is blocked by. With no tracker, print the tasks in order.
+3. On their yes, file the plan as GitHub issues with `gh` (2.106 or later), in order:
+   - The parent: `gh issue create --title "<feature>" --body-file -`, with the design, the probes and the alternatives that lost as its body. This is where the decision lives.
+   - Each task, bottom-up: `gh issue create --title "<task title>" --body-file - --parent <parent> --blocked-by <numbers>`, where the body is the task from `## Why` on and `--blocked-by` lists the tasks whose code it calls (left out for none). `gh` prints the new issue's URL; its last path segment is the number later tasks block on.
+   - Report each issue's number and title. If a `gh` call fails, stop, and report what was filed and what was not.
+4. An implementer starts from `gh issue view <number>` alone, so the issue body is the whole task.

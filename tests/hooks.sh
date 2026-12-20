@@ -154,6 +154,40 @@ for test in spec/x.rb test/x.c src/x_test.go web/app.test.ts web/app.spec.ts pkg
   hook guard-oracle "$d" "$(edit "$d/$test" 'assert one' '')"
   asks "removing from a test asks: $test"
 done
+# A project's own protected paths, from .claude/oracle-paths.
+d=$(project '')
+mkdir -p "$d/.claude" "$d/golden" "$d/pkg/testdata" "$d/src" "$d/docs"
+# A comment, a blank line, a line of spaces, a CRLF line, and a last line with no newline.
+printf '# notes\n\n  \n^golden/\r\n^src/gen\\.rs$\n^docs/\n^PKG/TestData/' >"$d/.claude/oracle-paths"
+for f in golden/out.txt pkg/testdata/a.txt notes.txt "a # notes  b.txt" docs/a.md; do printf 'expected\n' >"$d/$f"; done
+printf 'fn g() {}\n' >"$d/src/gen.rs"
+hook guard-oracle "$d" "$(edit "$d/golden/out.txt" 'expected' '')"
+asks "a listed path is guarded, its CRLF line read"
+if [[ $OUT == *"Weakens the oracle (golden/out.txt)"* ]]; then pass "a listed path's reason names it"; else fail "a listed path's reason is wrong: $OUT"; fi
+hook guard-oracle "$d" "$(edit "$d/golden/out.txt" 'expected' $'expected\nmore')"
+allows "adding to a listed path is free"
+hook guard-oracle "$d" "$(edit "$d/notes.txt" 'expected' '')"
+allows "a path no line lists is free"
+hook guard-oracle "$d" "$(edit "$d/pkg/testdata/a.txt" 'expected' '')"
+asks "listed paths match ignoring case, and the last line needs no newline"
+hook guard-oracle "$d" "$(edit "$d/a # notes  b.txt" 'expected' '')"
+allows "comment, blank and space-only lines are not patterns"
+hook guard-oracle "$d" "$(edit "$d/src/gen.rs" 'fn g() {}' '')"
+asks "a listed Rust file is guarded whole, not only its tests"
+hook guard-oracle "$d" "$(edit "$d/docs/a.md" 'expected' '')"
+allows "Markdown stays free even when listed"
+hook guard-oracle "$d" "$(edit "$d/.claude/oracle-paths" '^golden/' '^golden/')"
+asks "the list itself is a gate file"
+if [[ $OUT == *"Changes the gate (.claude/oracle-paths)"* ]]; then pass "the list's reason names it"; else fail "the list's reason is wrong: $OUT"; fi
+printf '^golden/\n(\n' >"$d/.claude/oracle-paths"
+hook guard-oracle "$d" "$(edit "$d/golden/out.txt" 'expected' '')"
+expect "an invalid line is refused, even after a line that matches" 2 "line 2 of"
+hook guard-oracle "$d" "$(edit "$d/.claude/oracle-paths" '(' '^pkg/')"
+asks "a broken list can still be fixed"
+rm "$d/.claude/oracle-paths" && mkdir "$d/.claude/oracle-paths"
+hook guard-oracle "$d" "$(edit "$d/notes.txt" 'expected' '')"
+expect "a list that is not a file is refused" 2 "not a readable file"
+d=$(project '')
 hook guard-oracle "$d" 'not json'
 expect "input it cannot read is refused, with the reason" 2 "hook input is not the JSON"
 if [[ $ERR == *"parse error"* ]]; then pass "the refusal carries jq's reason"; else fail "the refusal hides jq's reason: $ERR"; fi

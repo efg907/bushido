@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# The behavior of every hook, run against throwaway git repositories. Nothing here reads or writes
+# the machine's own configuration: each case gets a temporary HOME and no global git config.
+set -uo pipefail
+here=$(cd "$(dirname "$0")/.." && pwd)
+H=$here/plugin/hooks
+# shellcheck source=lib.sh
+. "$here/tests/lib.sh"
+
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+export HOME=$T/home GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=$T
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+mkdir -p "$HOME"
+
+# A PATH with only what the hooks need and no `just`.
+nojust=$T/nojust
+mkdir -p "$nojust"
+for tool in bash jq git cat sed tail find mktemp rm cp dirname env; do ln -s "$(command -v "$tool")" "$nojust/$tool"; done
+
+project() { # project JUSTFILE: a new git repository holding JUSTFILE as its justfile
+  local dir
+  dir=$(mktemp -d "$T/project.XXXXXX") && git -C "$dir" init -q
+  [[ -z $1 ]] || printf '%s\n' "$1" >"$dir/justfile"
+  echo "$dir"
+}
+
+# hook NAME DIR INPUT: run hook NAME in project DIR; sets CODE, OUT and ERR.
+hook() {
+  OUT=$(cd "$2" && CLAUDE_PROJECT_DIR=$2 "$H/$1.sh" <<<"$3" 2>"$T/err")
+  CODE=$?
+  ERR=$(<"$T/err")
+}
+expect() { # expect LABEL CODE [TEXT-IN-OUTPUT]
+  if [[ $CODE != "$2" ]]; then fail "$1: exit $CODE, wanted $2 (stdout: $OUT) (stderr: $ERR)"
+  elif [[ -n ${3:-} && "$OUT$ERR" != *"$3"* ]]; then fail "$1: output lacks '$3' (stdout: $OUT) (stderr: $ERR)"
+  else pass "$1"; fi
+}
+asks() { # asks LABEL: the hook asked
+  if [[ $CODE == 0 ]] && jq -e '.hookSpecificOutput.permissionDecision == "ask"' <<<"$OUT" >/dev/null 2>&1
+  then pass "$1"; else fail "$1: did not ask (exit $CODE, stdout: $OUT, stderr: $ERR)"; fi
+}
+allows() { # allows LABEL: the hook exited 0 and said nothing
+  if [[ $CODE == 0 && -z $OUT ]]; then pass "$1"; else fail "$1: exit $CODE, stdout: $OUT, stderr: $ERR"; fi
+}
+edit() { jq -nc --arg f "$1" --arg o "$2" --arg n "$3" '{tool_input: {file_path: $f, old_string: $o, new_string: $n}}'; }
+write() { jq -nc --arg f "$1" --arg c "$2" '{tool_input: {file_path: $f, content: $c}}'; }
+
+echo "--- manifests"
+if jq -e . "$here/.claude-plugin/marketplace.json" "$here/plugin/.claude-plugin/plugin.json" >/dev/null; then pass "the manifests are JSON"; else fail "a manifest is not JSON"; fi
+registered=()
+# shellcheck disable=SC2016 # the literal placeholder, as hooks.json holds it
+while IFS= read -r line; do registered+=("$line"); done < <(jq -r '.hooks[][].hooks[].command' "$here/plugin/hooks/hooks.json" | sed 's|^"${CLAUDE_PLUGIN_ROOT}"/||')
+for script in "${registered[@]}"; do
+  if [[ -x $here/plugin/$script ]]; then pass "hooks.json runs $script, which is executable"; else fail "hooks.json names $script, which is not an executable file in plugin/"; fi
+done
+if (( ${#registered[@]} == 4 )); then pass "all four hooks are registered"; else fail "hooks.json registers ${#registered[@]} hooks, wanted 4"; fi
+
+echo "--- session-start"
+d=$(project '')
+hook session-start "$d" '{}'
+expect "prints the principles" 0 "Correctness > Verifiability"
+if (( $(wc -c <"$here/plugin/principles.md") < 10000 )); then pass "principles fit Claude Code's 10,000-character cap"
+else fail "plugin/principles.md is over the 10,000 characters a SessionStart hook can inject; shorten it"; fi
+
+echo "--- guard-oracle"
+d=$(project '')
+mkdir -p "$d/tests" "$d/src" "$d/.github/workflows" "$d/.claude" "$d/dir with space/tests"
+printf 'assert one\nassert two\nassert two\n' >"$d/tests/a.sh"
+printf 'fn f() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n' >"$d/src/lib.rs"
+printf '# notes\nold\n' >"$d/tests/README.md"
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' $'assert one\nassert three')"
+allows "adding to a test is free"
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' '    assert one')"
+allows "reindenting a test is free"
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' 'assert 1')"
+asks "changing an assertion asks"
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' '# assert one')"
+asks "commenting out an assertion asks"
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" $'assert one\n' '')"
+asks "deleting an assertion asks"
+for marker in '#[ignore]' '#[cfg(any())]' '#![cfg(any())]' '@pytest.mark.skip' '@pytest.mark.xfail' '@unittest.skip("x")' 'it.skip("x")' 'test.skip("x")' 'describe.skip("x")' 'xit("x")' 't.Skip()' 'it.only("x")' 'describe.only("x")' 'test.only("x")' 'fit("x")' 'fdescribe("x")'; do
+  hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' "$marker"$'\nassert one')"
+  asks "adding $marker asks"
+done
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert missing' '')"
+allows "an edit of text the file does not hold is left to Edit to refuse"
+hook guard-oracle "$d" "$(write "$d/tests/a.sh" $'assert one\nassert two\nassert two\nassert three\n')"
+allows "a Write that keeps every line is free"
+hook guard-oracle "$d" "$(write "$d/tests/a.sh" $'assert one\n')"
+asks "a Write that drops a line asks"
+hook guard-oracle "$d" "$(write "$d/tests/a.sh" $'assert one\nassert two\n')"
+asks "a Write that drops one of two identical lines asks"
+hook guard-oracle "$d" "$(write "$d/tests/a.sh" $'assert one\r\nassert two\r\nassert two\r\n')"
+allows "a Write that only changes line endings is free"
+hook guard-oracle "$d" "$(write "$d/tests/a.sh" $'assert one\nassert two\nassert two')"
+allows "a Write that only changes blank lines is free"
+hook guard-oracle "$d" "$(write "$d/tests/new.sh" 'anything')"
+allows "a new file is free"
+printf 'assert one\n' >"$d/dir with space/tests/b.sh"
+hook guard-oracle "$d" "$(edit "$d/dir with space/tests/b.sh" 'assert one' '')"
+asks "a test under a path with spaces is guarded"
+hook guard-oracle "$d" "$(edit "$d/src/lib.rs" 'assert!(true)' 'assert!(1 == 1)')"
+asks "changing an inline Rust test asks"
+hook guard-oracle "$d" "$(edit "$d/src/lib.rs" $'#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n' '')"
+asks "deleting the inline test module asks"
+hook guard-oracle "$d" "$(edit "$d/src/lib.rs" '#[cfg(test)]' '#[cfg(any())]')"
+asks "switching off the inline test module asks"
+hook guard-oracle "$d" "$(edit "$d/src/lib.rs" $'fn f() {}\n\n#[cfg(test)]' 'fn f() {}')"
+asks "an edit that spans into the inline tests and removes the marker asks"
+hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() {}\n\n#[cfg(any())]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n')"
+asks "a Write that switches off the inline tests asks"
+hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() {}\n')"
+asks "a Write that drops the inline tests asks"
+hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() { g() }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n')"
+allows "a Write that changes only code before #[cfg(test)] is free"
+hook guard-oracle "$d" "$(edit "$d/src/lib.rs" 'fn f() {}' 'fn f() { g() }')"
+allows "changing Rust code before #[cfg(test)] is free"
+printf 'fn g() {}\n' >"$d/src/plain.rs"
+hook guard-oracle "$d" "$(edit "$d/src/plain.rs" 'fn g() {}' '')"
+allows "a Rust file without tests is free"
+hook guard-oracle "$d" "$(edit "$d/tests/README.md" 'old' 'new')"
+allows "documentation is free"
+for fixture in tests/fixtures/out.txt tests/golden.rst; do
+  mkdir -p "$(dirname "$d/$fixture")"; printf 'expected\n' >"$d/$fixture"
+  hook guard-oracle "$d" "$(edit "$d/$fixture" 'expected' 'whatever')"
+  asks "a fixture is guarded: $fixture"
+done
+printf 'old\n' >"$d/notes.txt"
+hook guard-oracle "$d" "$(edit "$d/notes.txt" 'old' 'new')"
+allows "text outside the tests is free"
+for gate in justfile Justfile .github/workflows/ci.yml .pre-commit-config.yaml deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
+  mkdir -p "$(dirname "$d/$gate")"
+  printf 'test:\n    cargo test\n' >"$d/$gate"
+  hook guard-oracle "$d" "$(edit "$d/$gate" '    cargo test' $'    cargo test || true')"
+  asks "any change to the gate asks: $gate"
+done
+hook guard-oracle "$d" "$(edit "$d/justfile" '    cargo test' $'    cargo test\n    echo more')"
+asks "even adding to the gate asks"
+if [[ $OUT == *"Changes the gate (justfile)"* ]]; then pass "the gate's reason names the gate"; else fail "the gate's reason is wrong: $OUT"; fi
+hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' '')"
+if [[ $OUT == *"Weakens the oracle (tests/a.sh)"* ]]; then pass "a test's reason names the test"; else fail "the test's reason is wrong: $OUT"; fi
+for test in spec/x.rb test/x.c src/x_test.go web/app.test.ts web/app.spec.ts pkg/test_parse.py tests/conftest.py src/tests.rs __tests__/x.js; do
+  mkdir -p "$(dirname "$d/$test")"
+  printf 'assert one\n' >"$d/$test"
+  hook guard-oracle "$d" "$(edit "$d/$test" 'assert one' '')"
+  asks "removing from a test asks: $test"
+done
+hook guard-oracle "$d" 'not json'
+expect "input it cannot read is refused, with the reason" 2 "hook input is not the JSON"
+if [[ $ERR == *"parse error"* ]]; then pass "the refusal carries jq's reason"; else fail "the refusal hides jq's reason: $ERR"; fi
+
+echo "--- post-edit"
+d=$(project $'fix *files:\n    @echo "FIXFAIL {{files}}" >&2; exit 1')
+touch "$d/a.txt"
+hook post-edit "$d" "$(write "$d/a.txt" hi)"
+expect "a failing fix reaches Claude" 2 "FIXFAIL $d/a.txt"
+hook post-edit "$d" "$(write "$T/elsewhere.txt" hi)"
+allows "a file outside the project is left alone"
+d=$(project $'fix *files:\n    @true')
+hook post-edit "$d" "$(write "$d/a.txt" hi)"
+allows "a passing fix is silent"
+d=$(project '')
+hook post-edit "$d" "$(write "$d/a.txt" hi)"
+allows "a project without a justfile has no contract"
+d=$(project $'fix *files:\n    @true')
+OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$H/post-edit.sh" <<<"$(write "$d/a.txt" hi)" 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
+expect "a justfile without just is refused" 2 "\`just\` is not installed"
+
+echo "--- stop-gate"
+d=$(project $'check:\n    @echo checked >> runs\n    @if [ -e broken ]; then echo GATEFAIL; exit 1; fi')
+echo runs >"$d/.gitignore"
+runs() { if [[ -f $d/runs ]]; then wc -l <"$d/runs" | tr -d " "; else echo 0; fi; }
+hook stop-gate "$d" '{"stop_hook_active": false}'
+allows "a passing gate lets Claude stop"
+hook stop-gate "$d" '{"stop_hook_active": false}'
+if [[ $(runs) == 1 ]]; then pass "an unchanged green tree skips the gate"; else fail "the gate ran $(runs) times, wanted 1"; fi
+git -C "$d" add -A && git -C "$d" commit -qm x
+hook stop-gate "$d" '{"stop_hook_active": false}'
+if [[ $(runs) == 1 ]]; then pass "committing a green tree skips the gate"; else fail "the gate ran $(runs) times, wanted 1"; fi
+touch "$d/broken"
+hook stop-gate "$d" '{"stop_hook_active": false}'
+expect "a failing gate keeps Claude working, with its output" 2 "GATEFAIL"
+echo attempt >"$d/attempt"
+hook stop-gate "$d" '{"stop_hook_active": true}'
+expect "a change that still fails keeps Claude working" 2 "GATEFAIL"
+hook stop-gate "$d" '{"stop_hook_active": true}'
+if [[ $CODE == 0 ]] && jq -e '.systemMessage | test("still fails")' <<<"$OUT" >/dev/null 2>&1; then pass "an unchanged red tree lets Claude stop, saying it is still red"
+else fail "an unchanged red tree: exit $CODE, stdout: $OUT, stderr: $ERR"; fi
+if [[ $(runs) == 3 ]]; then pass "an unchanged red tree is not checked again"; else fail "the gate ran $(runs) times, wanted 3"; fi
+rm "$d/broken"
+hook stop-gate "$d" '{"stop_hook_active": true}'
+allows "fixing the tree lets Claude stop"
+d=$(project $'check:\n    @echo checked >> runs\n    @if [ -e broken ]; then exit 1; fi')
+echo runs >"$d/.gitignore"
+hook stop-gate "$d" '{}'; touch "$d/broken"; hook stop-gate "$d" '{}'; rm "$d/broken"
+hook stop-gate "$d" '{"stop_hook_active": true}'
+allows "going back to the green tree lets Claude stop"
+if [[ $(runs) == 2 ]]; then pass "the green tree is remembered across a failure"; else fail "the gate ran $(runs) times, wanted 2"; fi
+d=$(project $'check:\n    @true')
+touch "$d/a" && git -C "$d" add a && chmod 000 "$d/.git/index"
+hook stop-gate "$d" '{}'
+chmod 644 "$d/.git/index"
+expect "an unexpected failure still refuses" 2 "unexpected failure"
+d=$(project '')
+hook stop-gate "$d" '{}'
+allows "a project without a justfile has no gate"
+hook stop-gate "$d" 'not json'
+expect "input it cannot read is refused" 2 "hook input is not the JSON"
+d=$(project $'check:\n    @true\n\nbroken recipe here')
+hook stop-gate "$d" '{}'
+expect "a justfile that does not parse is refused" 2 "does not parse"
+d=$(project $'check:\n    @true')
+OUT=$(cd "$d" && PATH=$nojust CLAUDE_PROJECT_DIR=$d "$H/stop-gate.sh" <<<'{}' 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
+expect "a justfile without just is refused" 2 "\`just\` is not installed"
+d=$(project $'check:\n    @echo PARENTGATE; exit 1')
+mkdir -p "$d/child" && git -C "$d/child" init -q
+hook stop-gate "$d/child" '{}'
+allows "a justfile in a parent directory is not this project's gate"
+d=$(mktemp -d "$T/nogit.XXXX"); printf 'check:\n    @echo checked >> runs\n' >"$d/justfile"
+hook stop-gate "$d" '{}'; hook stop-gate "$d" '{}'
+if [[ $(wc -l <"$d/runs" | tr -d ' ') == 2 ]]; then pass "outside git the gate runs on every stop"; else fail "outside git the gate ran $(wc -l <"$d/runs") times, wanted 2"; fi
+
+echo "--- post-edit, continued"
+d=$(project $'fix *files:\n    @true\n\nbroken recipe here')
+hook post-edit "$d" "$(write "$d/a.txt" hi)"
+expect "a justfile that does not parse is refused" 2 "does not parse"
+
+finish

@@ -1,1 +1,0 @@
-for f in *.rs; do rustit push -f)one

@@ -1,1 +1,0 @@
-diftif <(ls  <&(diff <(ls

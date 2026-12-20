@@ -1,0 +1,14 @@
+{
+  "name": "bushido",
+  "owner": {
+    "name": "Elliot Farmer Garcia"
+  },
+  "plugins": [
+    {
+      "name": "bushido",
+      "source": "./plugin",
+      "description": "Engineering principles, a just-based gate and a test-oracle guard for Claude Code."
+    }
+  ],
+  "description": "A personal marketplace holding one plugin, bushido."
+}

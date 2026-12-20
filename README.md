@@ -33,6 +33,10 @@ Known gaps, accepted:
 - `guard-oracle` is a speed bump, not a boundary: a Bash `sed` or `cat >` gets past it. It compares trimmed lines, so dedenting a Python assertion out of its test is free. An edit that cuts through the middle of `#[cfg(test)]` is not seen. Fixtures outside the test directories above, such as Go's `testdata/`, are not guarded.
 - `stop-gate` hashes the files git would track, so a change only to a gitignored file that `just check` reads (`.env`, generated config) does not re-run it.
 
+## Landing changes
+
+Changes reach `main` only as squash-merged pull requests whose title follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). A GitHub ruleset refuses direct and force pushes, and requires passing checks, linear history and signed commits. GitHub signs each squash commit, and the rule also checks the branch's own commits, so those must be signed too. `/bushido:init` sets up the same in a project, from `plugin/skills/init/github/`.
+
 ## Tests
 
 ```sh

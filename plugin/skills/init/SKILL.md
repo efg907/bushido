@@ -1,6 +1,6 @@
 ---
 name: init
-description: Set up the bushido contract in a project: a justfile whose `check` is the full gate and whose `fix` formats and autofixes, plus a prek config. Use when a project has no justfile, or its `check` does not run the formatter, linter and tests.
+description: Set up the bushido contract in a project: a justfile whose `check` is the full gate and whose `fix` formats and autofixes, a prek config, and on GitHub a protected main branch that takes only squash-merged pull requests with Conventional Commit titles. Use when a project has no justfile, or its `check` does not run the formatter, linter and tests.
 disable-model-invocation: true
 ---
 
@@ -15,6 +15,23 @@ The bushido hooks run `just fix <file>` after each edit and `just check` before 
 4. Never overwrite an existing file: show the proposed file or diff and ask. A project that has a gate under another name keeps it, and `check` calls it.
 5. Run `just check`. Report the commands it ran and what failed. A failure in existing code is the owner's to schedule: report it, don't fix it unasked.
 6. If `just` or `prek` is missing, say so and name the install (`brew install just prek`, or `cargo install just prek --locked`).
+7. If the repository is on GitHub (`gh repo view`), set up how changes land: squash-merged pull requests with Conventional Commit titles, onto a protected main branch with linear, signed history. Show the owner what changes and do it on their yes, since it changes the repository's settings for everyone.
+   - Copy `${CLAUDE_SKILL_DIR}/github/pr-title.yml` to `.github/workflows/` and `${CLAUDE_SKILL_DIR}/github/committed.toml` to the root. Add the committed hooks below to the prek config and `commit-msg` to its `default_install_hook_types`, then run `prek install`.
+   - Land that on a branch through a pull request, so CI and the title check have run once: a required check that has never run blocks every merge.
+   - Then run `${CLAUDE_SKILL_DIR}/github/protect.sh <owner>/<repo> <each CI check, as its run names it> title`. Read the names from `gh pr checks`. It turns on the GitHub ruleset in `ruleset.json` (no direct pushes or force pushes, a pull request with passing checks, linear history, signed commits, squash only) and sets the squash commit to the pull request's title and body.
+   - GitHub signs the squash commit, but its signed-commits rule also checks the branch's own commits: an unsigned one blocks the merge. Before turning the ruleset on, check that `git log --show-signature -1` shows a good signature and that GitHub reports the last pushed commit as verified (`gh api repos/<owner>/<repo>/commits/<sha> --jq .commit.verification.verified`). If not, the owner sets up signing: a key registered on their GitHub account as a signing key, then `git config --global gpg.format ssh`, `user.signingkey` and `commit.gpgsign true`. That is theirs to do.
+
+```yaml
+  - repo: https://github.com/crate-ci/committed
+    rev: 02af07ed1d11ad69a96ab75f08c9831a4e2c00da # frozen: v1.1.12
+    hooks:
+      - id: committed
+      - id: committed
+        alias: committed-title
+        name: committed (pull request title)
+        args: [--commit-file]
+        stages: [manual]
+```
 
 `CLAUDE.md` and `AGENTS.md` are `/init`'s job, not this skill's.
 

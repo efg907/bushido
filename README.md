@@ -35,7 +35,7 @@ Known gaps, accepted:
 
 ## Landing changes
 
-Changes reach `main` only as squash-merged pull requests whose title follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). A GitHub ruleset refuses direct and force pushes, and requires passing checks, linear history and signed commits; GitHub signs each squash commit. `/bushido:init` sets up the same in a project, from `plugin/skills/init/github/`.
+Changes reach `main` only as squash-merged pull requests whose title follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). A GitHub ruleset refuses direct and force pushes, and requires passing checks, linear history and signed commits. GitHub signs each squash commit, and the rule also checks the branch's own commits, so those must be signed too. `/bushido:init` sets up the same in a project, from `plugin/skills/init/github/`.
 
 ## Tests
 

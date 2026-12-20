@@ -45,7 +45,7 @@ Tests are the specification and the oracle. The `test` skill holds the technique
 - If the right tool is not installed, say so; never silently work around it.
 
 ## Landing
-- Nothing is pushed to the main branch. Every change lands as a pull request, squash-merged, so the main branch's history is linear and each of its commits is one logical change, signed by GitHub and verified.
+- Nothing is pushed to the main branch. Every change lands as a pull request, squash-merged, so the main branch's history is linear and each of its commits is one logical change. Every commit is signed: GitHub signs the squash commit, but its signed-commits rule also checks the branch's own commits, so sign those too (`git config commit.gpgsign true` with a key registered on GitHub as a signing key).
 - The pull request title is the commit, so it follows Conventional Commits: `type(scope)!: description`, with a lowercase imperative description and at most 72 columns. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` in the title and a `BREAKING CHANGE:` footer in the body; no check can tell.
 - Commits on a branch follow Conventional Commits too. Fix an earlier one with `git commit --fixup`; the squash folds it in.
 - `/bushido:init` sets this up in a repository: a GitHub ruleset on the main branch, squash-only merges, and a check on the pull request title.

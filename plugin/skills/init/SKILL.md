@@ -19,7 +19,7 @@ The bushido hooks run `just fix <file>` after each edit and `just check` before 
    - Copy `${CLAUDE_SKILL_DIR}/github/pr-title.yml` to `.github/workflows/` and `${CLAUDE_SKILL_DIR}/github/committed.toml` to the root. Add the committed hooks below to the prek config and `commit-msg` to its `default_install_hook_types`, then run `prek install`.
    - Land that on a branch through a pull request, so CI and the title check have run once: a required check that has never run blocks every merge.
    - Then run `${CLAUDE_SKILL_DIR}/github/protect.sh <owner>/<repo> <each CI check, as its run names it> title`. Read the names from `gh pr checks`. It turns on the GitHub ruleset in `ruleset.json` (no direct pushes or force pushes, a pull request with passing checks, linear history, signed commits, squash only) and sets the squash commit to the pull request's title and body.
-   - GitHub signs the squash commit, so commits on the branch need no signing of their own.
+   - GitHub signs the squash commit, but its signed-commits rule also checks the branch's own commits: an unsigned one blocks the merge. Before turning the ruleset on, check that `git log --show-signature -1` shows a good signature and that GitHub reports the last pushed commit as verified (`gh api repos/<owner>/<repo>/commits/<sha> --jq .commit.verification.verified`). If not, the owner sets up signing: a key registered on their GitHub account as a signing key, then `git config --global gpg.format ssh`, `user.signingkey` and `commit.gpgsign true`. That is theirs to do.
 
 ```yaml
   - repo: https://github.com/crate-ci/committed

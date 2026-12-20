@@ -7,6 +7,10 @@ H=$here/plugin/hooks
 # shellcheck source=lib.sh
 . "$here/tests/lib.sh"
 
+# A git hook (prek's pre-push runs this suite) exports GIT_DIR and friends, which would point every
+# git command below at the real repository. Drop every variable git says is repository-local.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export HOME=$T/home GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=$T

@@ -9,6 +9,9 @@
     "PostToolUse": [
       { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/post-edit.sh", "timeout": 120 }] }
     ],
+    "WorktreeCreate": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/worktree.sh", "timeout": 300 }] }
+    ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/stop-gate.sh", "timeout": 600 }] }
     ]

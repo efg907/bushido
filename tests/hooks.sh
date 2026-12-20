@@ -7,6 +7,10 @@ H=$here/plugin/hooks
 # shellcheck source=lib.sh
 . "$here/tests/lib.sh"
 
+# A git hook (prek's pre-push runs this suite) exports GIT_DIR and friends, which would point every
+# git command below at the real repository. Drop every variable git says is repository-local.
+# shellcheck disable=SC2046 # one variable name per word
+unset $(git rev-parse --local-env-vars)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export HOME=$T/home GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=$T
@@ -58,7 +62,7 @@ while IFS= read -r line; do registered+=("$line"); done < <(jq -r '.hooks[][].ho
 for script in "${registered[@]}"; do
   if [[ -x $here/plugin/$script ]]; then pass "hooks.json runs $script, which is executable"; else fail "hooks.json names $script, which is not an executable file in plugin/"; fi
 done
-if (( ${#registered[@]} == 4 )); then pass "all four hooks are registered"; else fail "hooks.json registers ${#registered[@]} hooks, wanted 4"; fi
+if (( ${#registered[@]} == 5 )); then pass "all five hooks are registered"; else fail "hooks.json registers ${#registered[@]} hooks, wanted 5"; fi
 
 echo "--- session-start"
 d=$(project '')
@@ -236,6 +240,59 @@ for name in session-start guard-oracle post-edit stop-gate; do
   OUT=$(cd "$d" && PATH=$nojq CLAUDE_PROJECT_DIR=$d "$hookbash" "$H/$name.sh" <<<'{}' 2>"$T/err"); CODE=$?; ERR=$(<"$T/err")
   expect "$name refuses on a machine without jq" 2 "jq is not installed"
 done
+
+echo "--- worktree"
+# clone: a remote with one commit on main, and a main checkout cloned from it; sets R and M.
+clone() {
+  R=$(mktemp -d "$T/remote.XXXXXX") M=$(mktemp -d "$T/repo.XXXXXX")
+  M=$(cd -P "$M" && pwd) # the hook reports physical paths; macOS's temp directory is a symlink
+  git init -q --bare -b main "$R"
+  git clone -q "$R" "$M" 2>/dev/null
+  git -C "$M" commit -q --allow-empty -m one && git -C "$M" push -q origin main 2>/dev/null
+  git -C "$M" remote set-head origin main >/dev/null
+}
+upstream() { # upstream: a commit on the remote's main that the main checkout has not fetched
+  local other=$T/other.$RANDOM
+  git clone -q "$R" "$other" 2>/dev/null && git -C "$other" commit -q --allow-empty -m two && git -C "$other" push -q origin main 2>/dev/null
+}
+clone; upstream
+hook worktree "$M" '{"name": "42-thing"}'
+tree=$(dirname "$M")/$(basename "$M")-worktrees/42-thing
+expect "prints the new worktree's path last" 0
+if [[ ${OUT##*$'\n'} == "$tree" && -d $tree ]]; then pass "the worktree sits beside the checkout, named for the task"; else fail "worktree path: got '$OUT', wanted $tree"; fi
+if [[ $(git -C "$M" rev-parse main) == $(git -C "$R" rev-parse main) ]]; then pass "the main checkout is fast-forwarded first"; else fail "main was not fast-forwarded"; fi
+if [[ $(git -C "$tree" branch --show-current) == 42-thing && $(git -C "$tree" rev-parse HEAD) == $(git -C "$R" rev-parse main) ]]; then pass "the worktree's branch starts at the remote's main"; else fail "the worktree is not on 42-thing at origin/main"; fi
+hook worktree "$tree" '{"name": "43-from-inside"}'
+expect "a worktree cut from inside another still comes off the main checkout" 0 "$(basename "$M")-worktrees/43-from-inside"
+clone; echo x >"$M/dirty"
+hook worktree "$M" '{"name": "t"}'
+expect "a main checkout with uncommitted changes is refused" 2 "uncommitted changes"
+clone; git -C "$M" switch -q -c elsewhere
+hook worktree "$M" '{"name": "t"}'
+expect "a main checkout off main is refused" 2 "not 'main'"
+clone; git -C "$M" commit -q --allow-empty -m local; upstream
+hook worktree "$M" '{"name": "t"}'
+expect "a main that has diverged from the remote is refused" 2 "cannot be fast-forwarded"
+clone
+# shellcheck disable=SC2016 # $1 is the recipe's, expanded by just's shell
+printf 'set positional-arguments\n\nsetup-worktree main:\n    echo "from $1" > built\n' >"$M/justfile"
+git -C "$M" add justfile && git -C "$M" commit -q -m just && git -C "$M" push -q origin main 2>/dev/null
+hook worktree "$M" '{"name": "t"}'
+if [[ $CODE == 0 && $(cat "${OUT##*$'\n'}/built" 2>/dev/null) == "from $M" ]]; then pass "setup-worktree runs in the new worktree, given the main checkout"; else fail "setup-worktree did not run: exit $CODE, $OUT, $ERR"; fi
+if [[ ${OUT##*$'\n'} == "${OUT%%$'\n'*}" ]]; then pass "setup-worktree's output stays off stdout"; else fail "stdout has more than the path: $OUT"; fi
+d=$(project ''); git -C "$d" commit -q --allow-empty -m one
+hook worktree "$d" '{"name": "t"}'
+expect "a repository with no remote cuts from its current branch" 0 "-worktrees/t"
+clone
+hook worktree "$M" '{"name": "bad..name"}'
+expect "an invalid branch name is refused" 2 "not a valid branch name"
+hook worktree "$M" '{}'
+expect "input without a name is refused" 2 "no worktree name"
+hook worktree "$M" 'not json'
+expect "input that is not JSON is refused" 2 "no worktree name"
+d=$(mktemp -d "$T/plain.XXXXXX")
+hook worktree "$d" '{"name": "t"}'
+expect "outside git it is refused" 2 "not in a git repository"
 
 echo "--- landing on GitHub"
 G=$here/plugin/skills/init/github

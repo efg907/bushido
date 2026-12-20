@@ -38,14 +38,22 @@ Tests are the specification and the oracle. The `test` skill holds the technique
 - Extract on the third occurrence. Before that, duplication beats the wrong abstraction.
 
 ## Process
-- Small, atomic, reversible diffs: one logical change per pull request.
+- Small, atomic, reversible diffs: one task per pull request.
+- Follow the issue: build what the task's issue and its parent specify. The plan lives in issues, never in a file. Add no feature, abstraction or dependency they do not ask for.
 - When the code proves the plan wrong, stop and raise it.
-- Ask the owner before adding a dependency the plan does not name.
+- Leave the tree green. Sessions end without warning: a passing tree and an honest issue are how the next session picks up.
+- Ask the owner first before adding a dependency the plan does not name, copying or translating code from another project, or rewriting published history.
 - When a decision is the owner's, find what it hinges on, then lead with a recommendation.
 - If the right tool is not installed, say so; never silently work around it.
 
-## Landing
-- Nothing is pushed to the main branch. Every change lands as a pull request, squash-merged, so the main branch's history is linear and each of its commits is one logical change. Every commit is signed: GitHub signs the squash commit, but its signed-commits rule also checks the branch's own commits, so sign those too (`git config commit.gpgsign true` with a key registered on GitHub as a signing key).
-- The pull request title is the commit, so it follows Conventional Commits: `type(scope)!: description`, with a lowercase imperative description and at most 72 columns. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` in the title and a `BREAKING CHANGE:` footer in the body; no check can tell.
-- Commits on a branch follow Conventional Commits too. Fix an earlier one with `git commit --fixup`; the squash folds it in.
-- `/bushido:init` sets this up in a repository: a GitHub ruleset on the main branch, squash-only merges, and a check on the pull request title.
+## Work and landing
+- Planned work is GitHub issues: a parent issue holds a feature's design, and each task is a sub-issue, ordered by "blocked by". The next piece of work is an open task with no open blocker. `/bushido:plan` writes them. A fix, chore or docs change nobody planned needs no issue.
+- One task, one branch, one worktree, one pull request. Name the branch for its issue (`42-path-formats`) and close the issue from the description (`Closes #42`).
+- The main checkout stays on the main branch, clean. bushido's worktree hook fast-forwards it, then cuts each task's worktree beside it. Start the task's session inside its worktree, and remove the worktree once its pull request merges.
+- Nothing is pushed to the main branch. Every change lands as a squash-merged pull request, so history is linear and each commit on the main branch is one task. Every commit is signed: GitHub signs the squash commit, but its signed-commits rule also checks the branch's commits.
+- The pull request title is the commit's subject, so it follows Conventional Commits: `type(scope): description`, lowercase, imperative, unpunctuated, at most 72 columns. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` and a `BREAKING CHANGE:` footer; no check can tell.
+- The description is the commit's body and the record of the decision: why the change was made and what it ruled out. Branch commits are folded away by the squash, so their messages are free.
+- `/bushido:init` sets this up in a repository: a GitHub ruleset, squash-only merges, and a check on the title.
+
+## Project instructions
+Every session reads `AGENTS.md`, so it stays short. A rule earns a place only if it is non-obvious (someone who knows the code would still get it wrong), has come up more than once, and is specific enough to act on. Rules are traps, not maps: layout and data flow belong in the code's own documentation. Propose a new rule in your report; the owner decides.

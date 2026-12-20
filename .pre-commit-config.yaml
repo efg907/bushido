@@ -1,5 +1,4 @@
-# `prek install` also installs the commit-msg hook that checks each commit against committed.toml.
-default_install_hook_types: [pre-commit, pre-push, commit-msg]
+default_install_hook_types: [pre-commit, pre-push]
 
 repos:
   - repo: builtin
@@ -32,8 +31,8 @@ repos:
   - repo: https://github.com/crate-ci/committed
     rev: 02af07ed1d11ad69a96ab75f08c9831a4e2c00da # frozen: v1.1.12
     hooks:
-      - id: committed
-      # A squash merge lands the pull request title; CI checks it with this (pr-title.yml).
+      # A squash merge lands the pull request title as the commit; CI checks it with this
+      # (pr-title.yml). Branch commits are folded away, so they are not checked.
       - id: committed
         alias: committed-title
         name: committed (pull request title)

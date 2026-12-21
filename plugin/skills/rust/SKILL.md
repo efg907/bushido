@@ -1,6 +1,6 @@
 ---
 name: rust
-description: How to write Rust that needs judgment: types, errors, ownership, concurrency, unsafe, modules, comments and dependencies. Use when writing, changing or reviewing Rust code.
+description: How to write Rust that needs judgment: types, errors, ownership, concurrency, unsafe, modules and dependencies. Use when writing, changing or reviewing Rust code.
 ---
 
 What a machine checks is in the project's lints, `clippy.toml` and hooks, and their failures say what to do. This covers the rest. A project's own `CONTRIBUTING.md` or `AGENTS.md` wins where it differs. Testing techniques are in `/bushido:test`.
@@ -32,15 +32,6 @@ Wrap each FFI resource in a small safe type whose constructor establishes the in
 ## Modules
 - A crate's `lib.rs` re-exports its public surface, so users write `crate_name::Track`. No glob re-exports, no `prelude`.
 - Third-party types stay out of public signatures unless they are the point (`std`, a channel's ends). Database, parser and FFI types are implementation details.
-
-## Comments
-| To say | Write it in |
-| --- | --- |
-| What an item is, how to call it, what it returns | `///` rustdoc: a summary sentence, then what the signature cannot say, with `# Errors` and `# Panics` |
-| How a module fits together | `//!` at the top of the module |
-| A rule the whole design keeps | The project's architecture document |
-| Why a change was made, and what it ruled out | The pull request's description |
-| Why a setting must stay as it is | A comment beside it |
 
 ## Dependencies
 Add one only when code needs it, after asking whether it is maintained, whether something in the tree already does it, and whether `std` could. In a workspace its version goes in `[workspace.dependencies]`. Change the lockfile with `cargo update --precise <crate>@<version>`, so a pull request changes only what it says.

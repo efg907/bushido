@@ -10,7 +10,7 @@ Plan: $ARGUMENTS
 Planning makes every judgment call; implementation carries them out. Write each task for an implementer, often a smaller model in a fresh session, who has the repository and the task and nothing from this conversation. Whatever the task leaves to judgment, it will guess.
 
 ## 1. Design
-1. Read the project's `AGENTS.md` and the code the feature touches before deciding anything.
+1. Read the project's `AGENTS.md`, its `ARCHITECTURE.md` if it has one, and the code the feature touches before deciding anything.
 2. Decide the design: the types, the module boundaries, the errors, the public interface. For each plausible alternative, record why it lost.
 3. Probe every third-party behavior the design relies on against the locked version: run it in a scratch project or read the source at that version. Record what you ran and what it showed.
 4. Ask the owner every question only they can answer now, before any task is written. Planning around an open question spreads it into every task.
@@ -38,6 +38,7 @@ What this task is for in the feature, in one or two sentences, so the small call
 - Interface: the exact signature of every public item added or changed, errors included.
 - Dependencies: `<name>@<version>` with features, or none.
 - Existing assertions that change: `<test>` in `<path>`, from what to what, or none.
+- `ARCHITECTURE.md`: the invariant or module this adds or changes, in the same pull request, or none.
 
 ## How
 The approach, decided, in prose: data flow, each edge case and what it does, the traps, and what was probed (`<tool>@<version>` does X, checked by Y). Write code only for the few lines where the obvious version is wrong, and say why. No "consider", "maybe" or "etc.".
@@ -63,4 +64,4 @@ Choose the technique per row from `/bushido:test`: a parser gets fixtures and a 
    - The parent: `gh issue create --title "<feature>" --body-file -`, with the design, the probes and the alternatives that lost as its body. This is where the decision lives.
    - Each task, bottom-up: `gh issue create --title "<task title>" --body-file - --parent <parent> --blocked-by <numbers>`, where the body is the task from `## Why` on and `--blocked-by` lists the tasks whose code it calls (left out for none). `gh` prints the new issue's URL; its last path segment is the number later tasks block on.
    - Report each issue's number and title. If a `gh` call fails, stop, and report what was filed and what was not.
-4. An implementer starts from `gh issue view <number>` alone, so the issue body is the whole task. Each task lands from its own worktree as one squash-merged pull request: its branch is named `<number>-<slug>`, its title is the task's title, and its description says `Closes #<number>`.
+4. An implementer starts from `gh issue view <number>` alone, so the issue body is the whole task. `/bushido:land` takes it from there.

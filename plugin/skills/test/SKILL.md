@@ -34,7 +34,7 @@ Test the edges of every input: empty, one, the maximum, the minimum, past the en
 
 ## 3. Keep tests trustworthy
 
-- **Deterministic.** Wait on an event or a channel with a generous timeout. A sleep that only paces input, or proves that nothing happens in a span of time, is fine. Seed any randomness. A test that fails one run in a hundred is failing.
+- **Deterministic.** Wait on an event or a channel with a generous timeout. A sleep that only paces input, or proves that nothing happens in a span of time, is fine. Seed any randomness. No retries. A test that fails one run in a hundred is failing.
 - **Commit what the machines find:** shrunk property-test failures that exposed a defect in the code, crashing fuzz inputs (as a fixture plus a test), and the command that regenerates every fixture beside it.
 - **Measure flakiness, do not assume it.** Run a new concurrent test many times, once idle and once under CPU load, and report the counts.
 

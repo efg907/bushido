@@ -15,5 +15,6 @@ One task is one branch in one worktree, landing as one squash-merged pull reques
    - The title becomes the commit's subject, in Conventional Commits. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` and a `BREAKING CHANGE:` footer; no check can tell.
    - The description becomes its body: why the change was made and what it ruled out. End it with `Closes #<issue>`.
 5. **Land.** Watch CI and fix what fails. Squash-merge once it is green, but only if the owner approved merging this pull request; otherwise report that it is ready. Leave a worktree the Claude app made for the app to remove.
+6. **Report.** Raise every bug you found outside the Task, and every problem with this or another issue as written, each with its evidence: the command that shows the bug, or the issue and the code that contradict each other. Fix and file none of them yourself: whoever gave you the Task verifies and records them. If there are none, say so.
 
 A repository without the ruleset and title check gets them from `/bushido:init`.

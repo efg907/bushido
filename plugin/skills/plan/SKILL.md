@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Design a feature and split it into tasks, once its predecessors are ready, filed as GitHub issues and labeled `ready` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
+description: Design an unblocked feature and split it into tasks, filed as GitHub issues and labeled `ready` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
 argument-hint: [feature or its issue number]
 model: opus
 ---
@@ -9,19 +9,24 @@ Plan: $ARGUMENTS
 
 Plan the feature, not the code. A decision belongs here only if another task depends on it. Leave the rest to the implementer, who has the repository, the Task and its Feature issue.
 
-## 1. Make its predecessors ready
-If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`: it lists the target's predecessors, earliest first, and which are ready, or names each blocker that breaks a rule. Agree with the owner how to fix those first. If any predecessor is not ready, start one Opus session for them all with `mcp__ccd_session__start_session`: model `claude-opus-5-6`, no worktree. Its brief lists them in that order and tells it to follow `/bushido:plan` for each, settling the design with the owner there. Design the target once all are ready, since it builds on their contracts.
-
-If the target's design turns up a new predecessor, make that ready the same way before splitting the target.
+## 1. Check that nothing blocks it
+If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`. Plan nothing unless it passes and lists only the target: a blocker that is planned but not built can still change what the target builds on. Otherwise show the owner what it printed and what comes first: how to fix each broken rule, or else, for the first Feature listed, `/bushido:execute` if it is ready and `/bushido:plan` if not. The target can be planned once every Feature listed before it is built and closed.
 
 ## 2. Design the feature
 - Read the project's instructions, its architecture and the code around the feature.
 - Settle the scope, what is out of scope, where the feature fits in the project, and the contracts between its parts. Record the alternatives that lost.
 - Draw the boundary so that the feature works once its predecessors have landed, needing nothing from a later one. When it needs only part of another Feature, split that part into a Feature of its own.
 - Probe an assumption only if being wrong would change the design or the split.
-- Interview the owner in rounds. Look up every fact yourself; the decisions are theirs. A round asks, numbered, every question that does not hinge on another open one, each with your recommendation and worded so that "yes" accepts it. The answers open the next round.
+- Bring the owner tradeoffs, not homework. Research every open point until you know what it hinges on. Where one answer is clearly right, take it, and tell the owner what you settled and why. Where the options trade one good for another, or the project's instructions reserve the decision for the owner, recommend one and ask.
+- Ask in rounds. A round numbers every question that does not hinge on another open one, each with what it trades and your recommendation, worded so that "yes" accepts it. The answers open the next round.
 
 The design is settled when no decision is left open or silently assumed, and the owner confirms it. Split only then.
+
+### When the design turns up a blocker
+The target may prove to need a Feature that does not block it yet, whether filed or not. Stop designing the target and plan that one first, since the target builds on its contracts:
+1. Agree the blocker with the owner. File it as a Feature if it has no issue, with what the target needs from it as its body, and block the target on it, filing the target too if it has no issue. Write what is settled so far in the target's issue.
+2. Unless it is already `ready`, start an Opus session for it with `mcp__ccd_session__start_session`: model `claude-opus-5-6`, no worktree. Its brief says to follow `/bushido:plan <blocker>` and settle the design with the owner there. Then end your turn.
+3. Once `check.sh <feature>` lists the blocker as ready, read its design and finish planning the target here. This blocker may still be open: section 1 refuses only to start. If the blocker is itself blocked, its session refuses it; leave the target unplanned and tell the owner what comes first.
 
 ## 3. Split it into Tasks
 Each Task is a vertical slice: a thin, complete path through every layer it needs, never one layer alone, so it can be seen working when it lands. It fits one fresh session and one reviewable pull request, and leaves the main branch working. Refactoring that makes the rest easy comes first, as its own Task. Block a Task on every sibling it builds on or would collide with: unblocked Tasks run in parallel. A Task that needs work from several Features belongs in the latest of them. Together they deliver the whole scope and nothing more.

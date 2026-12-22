@@ -11,7 +11,7 @@ Execute the plan in Feature issue $ARGUMENTS.
 You coordinate; the task sessions write the code. GitHub holds all the state, so running this again resumes where it stopped.
 
 ## 1. Check that it is ready
-Run `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>`. Start nothing unless it passes and lists only this Feature, as ready. Otherwise show the owner what it printed and what comes first: `/bushido:execute` for the first Feature listed if that one is ready, or else `/bushido:plan <feature>`.
+Run `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>`. Start nothing unless it passes and lists only this Feature, as ready. Otherwise show the owner what it printed and what comes first: for the first Feature listed, `/bushido:execute` if it is ready and `/bushido:plan` if not.
 
 ## 2. Start every unblocked Task
 Start a Task when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session or open pull request yet. A Bug under the Feature counts as a Task. For an open pull request whose session is gone, start a session that finishes it.

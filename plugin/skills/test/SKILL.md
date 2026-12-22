@@ -34,6 +34,9 @@ Test the edges of every input: empty, one, the maximum, the minimum, past the en
 
 ## 3. Keep tests trustworthy
 
+- **Independent.** The expected value comes from the specification, a worked example or a known-good source, never from repeating the code's own calculation: such a test agrees with the code even when both are wrong.
+- **Replace only what lies outside the system:** the network, the clock, a device, a service you do not run. Prefer a fake that behaves like the real thing to a mock that checks how it was called. Replacing your own modules ties the test to how the code is built, so it breaks on a refactor and passes on a bug.
+- **Stand-ins match the real thing.** Base each on a recorded response or the current documentation, and give it the whole shape, not only the fields this test reads.
 - **Deterministic.** Wait on an event or a channel with a generous timeout. A sleep that only paces input, or proves that nothing happens in a span of time, is fine. Seed any randomness. No retries. A test that fails one run in a hundred is failing.
 - **Commit what the machines find:** shrunk property-test failures that exposed a defect in the code, crashing fuzz inputs (as a fixture plus a test), and the command that regenerates every fixture beside it.
 - **Measure flakiness, do not assume it.** Run a new concurrent test many times, once idle and once under CPU load, and report the counts.

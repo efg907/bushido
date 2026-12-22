@@ -8,6 +8,8 @@ One task is one branch in one worktree, landing as one squash-merged pull reques
 
 1. **Set up.** Work in a worktree, never the main checkout. In a new one, if the justfile has a `setup-worktree` recipe, run `just setup-worktree "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"` before anything else: it reuses what the main checkout already built.
 2. **Build.** Read the Task and its parent Feature, and implement the Task as specified. If the code proves the plan wrong, stop and report.
+   - Build behavior test-first, one slice at a time: write one failing test at the interface the Task's Done names, see it fail for the reason you expect, write just enough code to pass it, and repeat. Never write all the tests first: each slice shows what the next test should be. `/bushido:test` picks the technique.
+   - A refactor adds no behavior, so its existing tests pass unchanged. Docs, configuration and what only a person can verify need no test first.
 3. **Review.** Check the diff against the Task's Scope and Done, line by line: build what is missing and remove what nobody asked for. Then run `/code-review` on it. Fix what is cheap now and expensive later: bugs, missing tests, and mistakes in anything other code or saved data will come to depend on. List the rest in the pull request.
 4. **Open the pull request.** Sign every commit; their messages are free, since the squash folds them away.
    - The title becomes the commit's subject, in Conventional Commits. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` and a `BREAKING CHANGE:` footer; no check can tell.

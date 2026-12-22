@@ -11,7 +11,7 @@ set -euo pipefail
 input=$(cat)
 file=$(tool_input file_path <<<"$input") || exit 2
 [[ -f $file ]] || exit 0
-root=${CLAUDE_PROJECT_DIR:-$PWD}
+root=$(project_root "$(dirname "$file")")
 relative=${file#"$root"/}
 
 case $relative in *.md) exit 0 ;; esac

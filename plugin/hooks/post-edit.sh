@@ -7,7 +7,7 @@ set -euo pipefail
 
 input=$(cat)
 file=$(tool_input file_path <<<"$input") || exit 2
-root=${CLAUDE_PROJECT_DIR:-$PWD}
+root=$(project_root "$(dirname "$file")")
 [[ $file == "$root"/* ]] || exit 0
 has_recipe "$root" fix || exit 0
 

@@ -23,6 +23,22 @@ tool_input() {
   printf '%s' "$value"
 }
 
+# Prints the project root to use for work in directory `$1`. The desktop app leaves
+# CLAUDE_PROJECT_DIR on the main checkout while a session works in a worktree, so when `$1` is in
+# another worktree of the project's repository, the root is the same place in that worktree.
+project_root() {
+  local root=${CLAUDE_PROJECT_DIR:-$PWD} common up
+  if common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+    [[ $(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) == "$common" ]] &&
+    [[ $(git -C "$1" rev-parse --show-toplevel) != "$(git -C "$root" rev-parse --show-toplevel)" ]]; then
+    # Climbing from `$1` keeps its spelling, which --show-toplevel would lose to symlinks.
+    up=$(git -C "$1" rev-parse --show-cdup)
+    root=$(cd "$1/$up" && pwd)/$(git -C "$root" rev-parse --show-prefix)
+    root=${root%/}
+  fi
+  printf '%s' "$root"
+}
+
 # Whether the justfile in directory `$1` has the recipe `$2`. A directory without a justfile of
 # its own has no contract, whatever its parents hold. One with a justfile that `just` cannot run
 # is an error, so the gate never switches off unseen.

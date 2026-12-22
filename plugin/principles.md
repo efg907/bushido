@@ -18,7 +18,7 @@ Correctness > Verifiability > Clarity > Simplicity > Performance. When two princ
 
 ## Testing
 Tests are the specification and the oracle. `/bushido:test` picks the technique for the code at hand.
-- A bug fix starts with a failing test that reproduces it.
+- A bug fix starts with a failing test that reproduces it. Form no theory of the cause until one command you have run fails with the exact symptom reported. If you cannot get one, say what you tried and ask.
 - Test behavior through public interfaces, one behavior per test, named for the behavior.
 - Add tests freely. Change an existing assertion only when the specification changed, and say so. Never weaken, skip or delete a test to make a change pass.
 
@@ -35,7 +35,7 @@ Tests are the specification and the oracle. `/bushido:test` picks the technique 
 - Extract on the third occurrence. Before that, duplication beats the wrong abstraction.
 
 ## Process
-- Planned work is GitHub issues: a Feature issue holds the design, and each Task is its sub-issue, ordered by "blocked by"; a defect is a Bug. The next piece of work is an open task with no open blocker. `/bushido:plan` writes them and labels an approved Feature `ready`, `/bushido:execute` builds it, and `/bushido:land` takes one task to a merged pull request. A fix, chore or docs change nobody planned needs no issue.
+- Planned work is GitHub issues: a Feature issue holds the design, and each Task is its sub-issue, ordered by "blocked by"; a defect is a Bug. The next piece of work is an open task with no open blocker. `/bushido:plan` writes them and labels an approved Feature `ready-for-agent`, `/bushido:execute` builds it, and `/bushido:land` takes one task to a merged pull request. A fix, chore or docs change nobody planned needs no issue.
 - One task, one branch, one worktree, one small, reversible pull request.
 - Follow the issue: build what the task's issue and its parent specify. Add no feature, abstraction or dependency they do not ask for.
 - When the code proves the plan wrong, stop and raise it.
@@ -57,4 +57,4 @@ Each fact has one home. A second copy drifts.
 | Why a change was made and what it ruled out | The pull request description, which becomes the squash commit's body |
 | Why a setting must stay as it is | A comment beside it |
 
-No ADRs, changelog or diagrams nothing checks: the issue and `git log` already hold them. Every session reads `AGENTS.md`, so a rule earns a place there only if it is non-obvious, has come up more than once, and is specific enough to act on. Propose a new rule in your report; the owner decides.
+No ADRs, changelog or diagrams nothing checks: the issue and `git log` already hold them. Every session reads `AGENTS.md`, so a rule earns a place there only if it is non-obvious, has come up more than once, and is specific enough to act on. When a mistake recurs, propose a check that catches it (a lint, a type, a test), or a rule only if no machine can. Put it in your report; the owner decides.

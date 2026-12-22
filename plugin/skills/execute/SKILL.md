@@ -28,14 +28,15 @@ When a session reports, check GitHub: the Task is done when its pull request is 
 When a session is stuck, answer it if the plan already does.
 
 ## 4. Record what the sessions raise
-A session may raise a bug, or a problem with any issue as written. Treat each as a claim until you have verified it yourself: reproduce the bug on the current main branch, or find the conflict in the issues and the code. Record what holds up, in an existing issue if one covers it:
-- **A bug:** file it with `gh issue create --type Bug`, giving the reproduction. If it blocks a Task, make it that Task's sibling with `--parent <feature>` and block the Task on it. Otherwise give it no parent: when to fix it is the owner's call.
+A session may raise a bug, a flaw or limit it left in its own work, or a problem with any issue as written. Read its report and its pull request's description, which may list a limit the report leaves out, and settle every item as soon as the session reports, never at the end of the run. Treat each as a claim until you have verified it yourself: reproduce the bug on the current main branch, or find the conflict in the issues and the code. Record what holds up, in an existing issue if one covers it. An issue covers a bug only if it cannot be closed with the bug still there; a note on a related issue is not a record.
+
+- **A bug,** or a flaw or limit that breaks the Feature's design or an invariant: file it with `gh issue create --type Bug`, giving the reproduction. If it blocks a Task, make it that Task's sibling with `--parent <feature>` and block the Task on it. Otherwise give it no parent: when to fix it is the owner's call.
 - **An issue that is wrong or out of date on a fact:** correct its body, and tell any session working from it.
 - **A plan that must change,** in its scope, design or contracts: remove the `ready` label from the Feature it belongs to and take the change to the owner. If that is this Feature, start nothing more until they approve it.
 
-Tell the owner what you recorded, and what you rejected and why.
+Tell the owner what you recorded, and name each item you rejected and why. A limit the design accepts is rejected.
 
-Archive a session with `mcp__ccd_session_mgmt__archive_session` once its Task is done and everything it raised is recorded or rejected, never before: its report exists nowhere else. When you resume, a finished session that is not archived still has a report to deal with.
+Archive a session with `mcp__ccd_session_mgmt__archive_session` once its Task is done and everything it raised or its pull request lists is recorded or rejected, never before: its report exists nowhere else. When you resume, a finished session that is not archived still has a report to deal with.
 
 ## 5. Finish
 Once every Task is closed, check the feature on the main branch against its design. Propose any gap to the owner as a new Task; otherwise close the Feature. Report what landed, what was recorded along the way, and which Features that unblocked.

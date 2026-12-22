@@ -291,6 +291,38 @@ for name in session-start guard-oracle post-edit stop-gate; do
   expect "$name refuses on a machine without jq" 2 "jq is not installed"
 done
 
+echo "--- sessions in a worktree"
+# The desktop app leaves CLAUDE_PROJECT_DIR on the main checkout while the session works in a
+# worktree, so every hook has to find the worktree from the file or the input's cwd.
+d=$(project $'fix *files:\n    @echo "FIX $(git branch --show-current)" >&2; exit 1\n\ncheck:\n    @echo "GATE $(git branch --show-current)"; [ ! -e broken ]')
+mkdir -p "$d/.github/workflows" "$d/golden" "$d/.claude" "$d/sub"
+echo x >"$d/.github/workflows/ci.yml"; echo expected >"$d/golden/out.txt"; echo '^golden/' >"$d/.claude/oracle-paths"
+cp "$d/justfile" "$d/sub/justfile"
+git -C "$d" add -A && git -C "$d" commit -qm x
+for w in "$d/.claude/worktrees/inside" "$d-worktrees/beside"; do
+  branch=$(basename "$w")
+  git -C "$d" worktree add -q -b "$branch" "$w"
+  hook post-edit "$d" "$(write "$w/golden/new.txt" hi)"
+  expect "post-edit fixes a file in its own worktree ($branch)" 2 "FIX $branch"
+  hook guard-oracle "$d" "$(edit "$w/.github/workflows/ci.yml" 'x' 'y')"
+  asks "a worktree's gate is guarded ($branch)"
+  hook guard-oracle "$d" "$(edit "$w/golden/out.txt" 'expected' '')"
+  asks "a worktree's listed paths are guarded ($branch)"
+  touch "$w/broken"
+  hook stop-gate "$d" "$(jq -nc --arg d "$w/golden" '{cwd: $d}')"
+  expect "the gate checks the worktree the session is in ($branch)" 2 "GATE $branch"
+  touch "$w/sub/broken"
+  hook stop-gate "$d/sub" "$(jq -nc --arg d "$w" '{cwd: $d}')"
+  expect "a project in a subdirectory keeps its place in the worktree ($branch)" 2 "GATE $branch"
+done
+hook stop-gate "$d" "$(jq -nc --arg d "$T" '{cwd: $d}')"
+allows "a cwd outside the repository leaves the gate on the project"
+touch "$d/broken"
+hook stop-gate "$d" "$(jq -nc --arg d "$d/.claude/worktrees/gone" '{cwd: $d}')"
+expect "a cwd that no longer exists leaves the gate on the project" 2 "GATE"
+hook stop-gate "$d" '{"cwd": 1}'
+expect "a cwd that is not a string is refused" 2 "cwd"
+
 echo "--- worktree"
 # clone: a remote with one commit on main, and a main checkout cloned from it; sets R and M.
 clone() {

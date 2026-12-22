@@ -7,9 +7,10 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 input=$(cat)
-jq -e 'type == "object"' >/dev/null 2>&1 <<<"$input" ||
-  die "hook input is not the JSON object Claude Code documents for Stop. Update bushido, or report it if Claude Code changed the hook protocol"
-cd "${CLAUDE_PROJECT_DIR:-$PWD}"
+cwd=$(jq -er 'if type == "object" and (.cwd | type | . == "string" or . == "null") then .cwd // "" else error("not an object with a string cwd") end' <<<"$input" 2>&1) ||
+  die "hook input is not the JSON object Claude Code documents for Stop ($cwd). Update bushido, or report it if Claude Code changed the hook protocol"
+root=$(project_root "${cwd:-$PWD}")
+cd "$root"
 has_recipe . check || exit 0
 
 tree='' state='' green=''

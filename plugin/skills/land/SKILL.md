@@ -1,6 +1,6 @@
 ---
 name: land
-description: Take a task from its issue to a squash-merged pull request: the worktree, the branch, the title and the description. Use when starting a planned task, committing, pushing, or opening or merging a pull request.
+description: "Take a task from its issue to a squash-merged pull request: the worktree, the branch, the title and the description. Use when starting a planned task, committing, pushing, or opening or merging a pull request."
 ---
 
 Every change lands as one squash-merged pull request onto a protected main branch, so each commit on it is one task and history is linear.

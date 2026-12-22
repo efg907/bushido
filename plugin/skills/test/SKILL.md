@@ -1,6 +1,6 @@
 ---
 name: test
-description: Choose and apply verification techniques: unit, property, fixture, fuzz and mutation testing, coverage, model checking, benchmarks. Use when writing, reviewing, or planning tests, fixing a bug, or changing logic with invariants, input parsing, concurrent or unsafe code, or hot paths.
+description: "Choose and apply verification techniques: unit, property, fixture, fuzz and mutation testing, coverage, model checking, benchmarks. Use when writing, reviewing, or planning tests, fixing a bug, or changing logic with invariants, input parsing, concurrent or unsafe code, or hot paths."
 ---
 
 An example test shows that code does the right thing once. Adversarial testing asks whether anything can make it do the wrong thing: generated inputs, hostile bytes, thread interleavings, deliberate mutations. Both are needed; the second is what makes the first trustworthy.

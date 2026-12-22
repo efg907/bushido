@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Design a feature and split it into tasks, once its predecessors are ready, filed as GitHub issues and labeled `ready-for-agent` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
+description: Design a feature and split it into tasks, once its predecessors are ready, filed as GitHub issues and labeled `ready` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
 argument-hint: [feature or its issue number]
 model: opus
 ---
@@ -44,11 +44,11 @@ The observable behavior that proves it.
 ## 4. File it
 Show the owner the design and the ordered Tasks. On their yes, file them with `gh` (2.106 or later):
 1. The Feature: `gh issue create --type Feature --title "<feature>" --body-file -`, with the design as its body. If the feature already has an issue, use that one: `gh issue edit <feature> --type Feature --body-file -`, keeping whatever in its body still holds. Add any new predecessor with `--add-blocked-by <numbers>`.
-2. Each Task, in dependency order: `gh issue create --type Task --title "<outcome, in plain words>" --body-file - --parent <feature> --blocked-by <numbers>`, omitting `--blocked-by` when nothing blocks it. Add `--label ready-for-human` to a Task only a person can do, such as a listening test or a decision that is the owner's, and say why in its body.
-3. The `ready-for-agent` label, only once every Task is filed: `gh issue edit <feature> --add-label ready-for-agent`.
+2. Each Task, in dependency order: `gh issue create --type Task --title "<outcome, in plain words>" --body-file - --parent <feature> --blocked-by <numbers>`, omitting `--blocked-by` when nothing blocks it. Add `--label human` to a Task only a person can do, such as a listening test or a decision that is the owner's, and say why in its body.
+3. The `ready` label, only once every Task is filed: `gh issue edit <feature> --add-label ready`.
 
-If the repository lacks a label, create it first: `gh label create ready-for-agent --description "Fully specified, ready for an agent"` or `gh label create ready-for-human --description "Needs a person to do it"`.
+If the repository lacks a label, create it first: `gh label create ready --description "Planned and approved by the owner"` or `gh label create human --description "Needs a person to do it"`.
 
-`ready-for-agent` records the owner's yes to this plan. To change an approved plan, remove the label first, and restore it only on a new yes. If a call fails, stop and report what was filed; the Feature stays unlabeled.
+`ready` records the owner's yes to this plan. To change an approved plan, remove the label first, and restore it only on a new yes. If a call fails, stop and report what was filed; the Feature stays unlabeled.
 
 End by giving the owner the command to run: `/bushido:execute <feature>`.

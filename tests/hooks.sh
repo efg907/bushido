@@ -480,5 +480,8 @@ redraw
 expect "an answer that cannot be read is an error" 2 "graph.sh:"
 OUT=$("$hookbash" "$here/plugin/skills/graph/graph.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "no output file is a usage error" 2 "usage"
+draw "1 Feature - 0/0 -"
+OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+expect "a page that cannot be written is an error" 2 "cannot write"
 
 finish

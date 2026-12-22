@@ -49,4 +49,4 @@ data=$(jq -ce --arg repo "$repo" --arg at "$(date '+%Y-%m-%d %H:%M')" '
 
 # The page holds the data in a script element, which `</` in a title could close.
 page=$(<"$(dirname "$0")/page.html")
-printf '%s\n' "${page%%@DATA@*}${data//</\\u003c}${page#*@DATA@}" >"$1"
+printf '%s\n' "${page%%@DATA@*}${data//</\\u003c}${page#*@DATA@}" >"$1" || die "cannot write $1 (the error is above)"

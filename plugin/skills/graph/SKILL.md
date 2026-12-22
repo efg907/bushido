@@ -9,5 +9,5 @@ Show the owner the page: send the file with `SendUserFile` and `display: "render
 
 Then say in a few lines what it shows, reading the data in the page's `<script id="data">`:
 - which Features are started, which are `ready` and unblocked, and which unblocked ones still need `/bushido:plan`;
-- which Feature to take next: the one that the most others wait on, unless the owner's milestones say otherwise;
+- which Feature to take next: the unblocked one that the most others wait on, directly or through others (`by` leaves out links that a longer path implies), unless the owner's milestones say otherwise;
 - what is wrong: a loop, or a Feature that waits on something that is not a Feature here (`other`). `/bushido:plan` says how each is fixed. Change no issue without the owner's yes.

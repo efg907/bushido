@@ -48,13 +48,15 @@ for (const [number, members] of [...groups].sort(([a], [b]) => a - b)) {
   lines.push('end');
 }
 for (const f of drawn) for (const b of f.by) lines.push(`n${b} --> n${f.number}`);
-const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+const scheme = matchMedia('(prefers-color-scheme: dark)');
+// Mermaid fixes its colors when it draws.
+scheme.addEventListener('change', () => location.reload());
 if (!drawn.length) $('graph').textContent = 'No open Feature has a milestone.';
 else try {
   const {default: mermaid} = await import('https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs');
   const {default: elk} = await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.2.3/dist/mermaid-layout-elk.esm.min.mjs');
   mermaid.registerLayoutLoaders(elk);
-  mermaid.initialize({startOnLoad: false, layout: 'elk', theme: dark ? 'dark' : 'default', flowchart: {useMaxWidth: true, nodeSpacing: 14, rankSpacing: 36, wrappingWidth: 190, padding: 8}});
+  mermaid.initialize({startOnLoad: false, layout: 'elk', theme: scheme.matches ? 'dark' : 'default', flowchart: {useMaxWidth: true, nodeSpacing: 14, rankSpacing: 36, wrappingWidth: 190, padding: 8}});
   $('graph').innerHTML = (await mermaid.render('drawing', lines.join('\n'))).svg;
   // Mermaid puts each node's id, n and its issue number, in the id of its element.
   for (const node of document.querySelectorAll('#graph .node')) {

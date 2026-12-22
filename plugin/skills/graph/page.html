@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Feature graph</title>
+<style>
+:root{color-scheme:light dark;--line:light-dark(#ccc,#444);--started:light-dark(#d5f0e6,#085041);--ready:light-dark(#dceafb,#0c447c);--free:light-dark(#e8e6fd,#3c3489);--blocked:light-dark(#eee,#383838)}
+body{margin:0;padding:20px;font:15px/1.5 system-ui,sans-serif;background:light-dark(#fff,#1b1b1b);color:light-dark(#222,#eee)}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:24px 0 8px}p{margin:4px 0 12px}
+.key span{display:inline-block;padding:2px 10px;margin:0 6px 6px 0;border-radius:4px}
+.key .started{background:var(--started)}.key .ready{background:var(--ready)}.key .free{background:var(--free)}.key .blocked{background:var(--blocked)}
+#graph{overflow:auto;border:1px solid var(--line);border-radius:6px;padding:12px}
+#graph svg{min-width:900px}#graph .node{cursor:pointer}#graph .started rect{fill:var(--started)!important}#graph .ready rect{fill:var(--ready)!important}#graph .free rect{fill:var(--free)!important}#graph .blocked rect{fill:var(--blocked)!important}#graph .loop rect{stroke:light-dark(#a32d2d,#f09595)!important;stroke-width:3px!important}a{color:inherit}#loops{color:light-dark(#a32d2d,#f09595)}
+</style>
+<h1 id="title"></h1>
+<p id="at"></p>
+<p class="key"><span class="started">Started, tasks done</span><span class="ready">Ready to build</span><span class="free">Unblocked, needs a plan</span><span class="blocked">Blocked</span></p>
+<p id="loops"></p>
+<div id="graph">Drawing…</div>
+<h2>Backlog</h2>
+<ul id="loose"></ul>
+<script type="application/json" id="data">@DATA@</script>
+<script type="module">
+const {repo, at, features} = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+document.title = `${repo} feature graph`;
+$('title').textContent = document.title;
+$('at').textContent = `${features.length} open features, read ${at}. Links a longer path already implies are not drawn.`;
+const loops = features.filter(f => f.loop);
+if (loops.length) $('loops').textContent = `These block each other in a loop: ${loops.map(f => '#' + f.number).join(', ')}`;
+
+// A backlog feature is drawn only when one with a milestone waits on it.
+const drawn = features.filter(f => f.milestone);
+for (const f of drawn) for (const b of f.by) if (!drawn.some(d => d.number === b)) drawn.push(features.find(d => d.number === b));
+for (const f of features.filter(f => !drawn.includes(f))) {
+  const li = $('loose').appendChild(document.createElement('li')), a = li.appendChild(document.createElement('a'));
+  a.href = f.url; a.textContent = `#${f.number} ${f.title}`;
+  const waits = [...f.by.map(b => '#' + b), ...f.other];
+  if (waits.length) li.append(` (waits on ${waits.join(', ')})`);
+}
+
+const text = s => s.replace(/[^\p{L}\p{N} .,:;()\/-]/gu, c => `#${c.codePointAt(0)};`);
+const groups = Map.groupBy(drawn, f => f.milestone?.number ?? Infinity);
+const lines = ['flowchart LR'];
+for (const [number, members] of [...groups].sort(([a], [b]) => a - b)) {
+  lines.push(`subgraph m${number}["${text(members[0].milestone?.title ?? 'Backlog')}"]`);
+  for (const f of members) lines.push(`n${f.number}["${text(f.title)}<br/>${text('#' + f.number)}${f.done ? ` · ${f.done}/${f.total}` : ''}${f.other.length ? `<br/>${text(`also waits on ${f.other.join(', ')}`)}` : ''}"]:::${f.state}`, ...(f.loop ? [`class n${f.number} loop`] : []));
+  lines.push('end');
+}
+for (const f of drawn) for (const b of f.by) lines.push(`n${b} --> n${f.number}`);
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+if (!drawn.length) $('graph').textContent = 'No open Feature has a milestone.';
+else try {
+  const {default: mermaid} = await import('https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs');
+  const {default: elk} = await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.2.3/dist/mermaid-layout-elk.esm.min.mjs');
+  mermaid.registerLayoutLoaders(elk);
+  mermaid.initialize({startOnLoad: false, layout: 'elk', theme: dark ? 'dark' : 'default', flowchart: {useMaxWidth: true, nodeSpacing: 14, rankSpacing: 36, wrappingWidth: 190, padding: 8}});
+  $('graph').innerHTML = (await mermaid.render('drawing', lines.join('\n'))).svg;
+  // Mermaid puts each node's id, n and its issue number, in the id of its element.
+  for (const node of document.querySelectorAll('#graph .node')) {
+    const f = features.find(f => node.id.includes(`-n${f.number}-`));
+    if (f) node.addEventListener('click', () => open(f.url));
+  }
+} catch (error) { $('graph').textContent = `Cannot draw the graph: ${error.message}`; }
+</script>
+</html>

@@ -421,4 +421,64 @@ expect "an issue that cannot be read is an error" 2 "#404"
 check_plan
 expect "no issue number is a usage error" 2 "usage"
 
+echo "--- the feature graph"
+# A fake gh answers the one query from pages.json.
+graph=$T/graph
+mkdir -p "$graph/bin"
+cat >"$graph/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [[ $1 == repo ]]; then echo o/r; else cat "$GRAPH_PAGES"; fi
+EOF
+chmod +x "$graph/bin/gh"
+# draw ISSUE...: run graph.sh over these open issues and set DATA to what its page draws. An ISSUE is
+# "NUMBER TYPE LABELS DONE/TOTAL BLOCKERS", with BLOCKERS as "NUMBER:STATE[:REPO],..." or "-".
+draw() {
+  jq -n '
+    def list: if . == "-" then [] else split(",") end;
+    def page: {totalCount: length, nodes: .};
+    [$ARGS.positional[] | split(" ") | {number: (.[0] | tonumber), title: "T\(.[0])", url: "u\(.[0])", issueType: {name: .[1]}, milestone: null,
+      labels: (.[2] | list | map({name: .}) | page),
+      subIssuesSummary: (.[3] | split("/") | {completed: (.[0] | tonumber), total: (.[1] | tonumber)}),
+      blockedBy: (.[4] | list | map(split(":") | {number: (.[0] | tonumber), state: .[1], repository: {nameWithOwner: (.[2] // "o/r")}}) | page)}]
+    | map({data: {repository: {issues: {nodes: [.]}}}})' --args "$@" >"$graph/pages.json"
+  redraw
+}
+redraw() {
+  rm -f "$graph/out.html"
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/out.html" 2>"$T/err")
+  CODE=$?
+  ERR=$(<"$T/err")
+  DATA=$(sed -n 's/.*id="data">\(.*\)<\/script>.*/\1/p' "$graph/out.html" 2>/dev/null)
+}
+# drawn NAME FILTER EXPECTED: the jq FILTER over the page's features gives EXPECTED.
+drawn() {
+  local got
+  got=$(jq -r ".features | $2" <<<"$DATA" 2>&1)
+  if [[ -n $DATA && $got == "$3" ]]; then pass "$1"; else fail "$1: got '$got', not '$3'"; fi
+}
+links='map("\(.number)<\(.by | join(","))") | join(" ")'
+draw "3 Feature - 0/0 1:OPEN,2:OPEN" "2 Feature - 0/0 1:OPEN" "1 Feature - 0/0 -" "4 Task - 0/0 -"
+expect "a repository's Features are drawn" 0
+drawn "a link that a longer path implies is left out, and so are Tasks" "$links" "1< 2<1 3<2"
+draw "1 Feature ready 0/2 -" "2 Feature ready 0/0 -" "3 Feature ready 0/2 1:OPEN" "4 Feature ready 1/2 1:OPEN" "5 Feature ready 0/2 9:CLOSED"
+drawn "each Feature's state follows its label, Tasks and open blockers" 'map(.state) | join(" ")' "ready free blocked started ready"
+draw "1 Feature - 0/0 2:OPEN,3:OPEN" "2 Feature - 0/0 3:OPEN" "3 Feature - 0/0 2:OPEN" "4 Feature - 0/0 1:OPEN"
+drawn "a loop is marked, but not what waits on it" 'map(select(.loop) | .number) | join(" ")' "2 3"
+drawn "every link into a loop is drawn" "$links" "1<2,3 2<3 3<2 4<1"
+draw "1 Feature - 0/0 7:OPEN,8:OPEN:x/y,2:OPEN:x/y" "2 Feature - 0/0 -" "7 Task - 0/0 -"
+drawn "a blocker that is not one of the Features is named" '.[0] | .state, (.other | join(" "))' $'blocked\n#7 x/y#8 x/y#2'
+jq '.[0].data.repository.issues.nodes[0].title = "a </script> & \\ b"' "$graph/pages.json" >"$graph/hostile.json" && mv "$graph/hostile.json" "$graph/pages.json"
+redraw
+drawn "a title cannot close the page's script" '.[0].title' 'a </script> & \ b'
+if [[ $(grep -c '</script>' "$graph/out.html") == 2 ]]; then pass "the page holds only its own scripts"; else fail "the page has $(grep -c '</script>' "$graph/out.html") lines that close a script"; fi
+jq '.[0].data.repository.issues.nodes[0].blockedBy.totalCount = 51' "$graph/pages.json" >"$graph/more.json" && mv "$graph/more.json" "$graph/pages.json"
+redraw
+expect "an issue with more links than were read is refused, not half drawn" 2 "more links"
+if [[ -e $graph/out.html ]]; then fail "a refused graph left a page"; else pass "a refused graph leaves no page"; fi
+echo 'not json' >"$graph/pages.json"
+redraw
+expect "an answer that cannot be read is an error" 2 "graph.sh:"
+OUT=$("$hookbash" "$here/plugin/skills/graph/graph.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+expect "no output file is a usage error" 2 "usage"
+
 finish

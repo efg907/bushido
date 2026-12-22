@@ -1,6 +1,6 @@
 ---
 name: rust
-description: How to write Rust that needs judgment: types, errors, ownership, concurrency, unsafe, modules and dependencies. Use when writing, changing or reviewing Rust code.
+description: "How to write Rust that needs judgment: types, errors, ownership, concurrency, unsafe, modules and dependencies. Use when writing, changing or reviewing Rust code."
 ---
 
 What a machine checks is in the project's lints, `clippy.toml` and hooks, and their failures say what to do. This covers the rest. A project's own `CONTRIBUTING.md` or `AGENTS.md` wins where it differs. Testing techniques are in `/bushido:test`.

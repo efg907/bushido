@@ -64,6 +64,22 @@ for script in "${registered[@]}"; do
 done
 if (( ${#registered[@]} == 5 )); then pass "all five hooks are registered"; else fail "hooks.json registers ${#registered[@]} hooks, wanted 5"; fi
 
+# Claude Code tolerates frontmatter that is not YAML, such as an unquoted `: ` in a description;
+# GitHub does not, and shows an error in place of the metadata.
+d=$(project '')
+printf 'repos:\n  - repo: builtin\n    hooks:\n      - id: check-yaml\n' >"$d/.pre-commit-config.yaml"
+documents=0
+while IFS= read -r -d '' document; do
+  [[ $(head -n 1 "$here/$document") == --- ]] || continue
+  documents=$((documents + 1))
+  mkdir -p "$d/$(dirname "$document")"
+  sed -n '2,/^---$/{/^---$/!p;}' "$here/$document" >"$d/$document.yaml"
+done < <(git -C "$here" ls-files -z '*.md')
+git -C "$d" add -A
+if (( documents == 0 )); then fail "no Markdown file with frontmatter was found, so none was checked"
+elif output=$(cd "$d" && prek run --all-files 2>&1); then pass "the frontmatter of all $documents Markdown files that have it is YAML"
+else fail "frontmatter is not YAML; quote the value the error points at: $output"; fi
+
 echo "--- session-start"
 d=$(project '')
 hook session-start "$d" '{}'

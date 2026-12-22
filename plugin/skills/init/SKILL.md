@@ -1,6 +1,6 @@
 ---
 name: init
-description: Set up the bushido contract in a project: a justfile whose `check` is the full gate and whose `fix` formats and autofixes, a prek config, and on GitHub a protected main branch that takes only squash-merged pull requests with Conventional Commit titles. Use when a project has no justfile, or its `check` does not run the formatter, linter and tests.
+description: "Set up the bushido contract in a project: a justfile whose `check` is the full gate and whose `fix` formats and autofixes, a prek config, and on GitHub a protected main branch that takes only squash-merged pull requests with Conventional Commit titles. Use when a project has no justfile, or its `check` does not run the formatter, linter and tests."
 disable-model-invocation: true
 ---
 

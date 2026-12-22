@@ -13,8 +13,9 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 - `plugin/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share.
 - `plugin/principles.md`: injected at every session start, compaction included. It must stay under 10,000 characters.
 - `plugin/skills/init/github/`: the ruleset, `protect.sh`, the pull request title check and `committed.toml`, shared by this repository and every project `init` sets up. `tests/hooks.sh` checks that this repository's copies match.
-- `plugin/skills/`: `plan` (make a feature's predecessors ready, design it, split it into tasks and label it `ready`), `execute` (build an approved plan and its predecessors, one Sonnet session per task), `task` (take one task from its issue to a merged pull request), `test` (verification techniques), `rust` (writing Rust) and `init` (set up the contract in a project).
-- `tests/hooks.sh`: the behavior specification of the hooks. Treat it as the oracle.
+- `plugin/skills/`: `plan` (make a feature's predecessors ready, design it, split it into tasks and label it `ready`), `execute` (build an approved, unblocked plan, one Sonnet session per task), `task` (take one task from its issue to a merged pull request), `test` (verification techniques), `rust` (writing Rust) and `init` (set up the contract in a project).
+- `plugin/skills/plan/check.sh`: checks a Feature and its predecessors on GitHub against the blocking rules in `principles.md`. `plan` and `execute` both run it.
+- `tests/hooks.sh`: the behavior specification of the hooks and scripts. Treat it as the oracle.
 - `.claude-plugin/marketplace.json`: the local marketplace this machine installs from.
 
 ## Invariants

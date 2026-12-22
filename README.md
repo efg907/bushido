@@ -5,7 +5,7 @@ A personal Claude Code plugin for writing better code through discipline. It hol
 - **Principles** (`plugin/principles.md`), injected at every session start and after compaction.
 - **A gate**: each project's `just check` runs before Claude stops, and `just fix <file>` runs after each edit.
 - **An oracle guard**: an edit that weakens a test, or any change to a gate file, asks first. Adding tests never asks.
-- **Six skills**: `/bushido:plan` (make a feature's predecessors ready, design it on Opus, split it into tasks and label it `ready` once you approve), `/bushido:execute` (build an approved plan and its predecessors in the Claude desktop app, one Sonnet session per task, through to merged pull requests), `/bushido:task` (take one task from its issue to a squash-merged pull request), `/bushido:test` (choose and apply verification techniques), `/bushido:rust` (the judgment calls in writing Rust) and `/bushido:init` (set up the `just` contract in a project).
+- **Six skills**: `/bushido:plan` (make a feature's predecessors ready, design it on Opus, split it into tasks and label it `ready` once you approve), `/bushido:execute` (build an approved, unblocked plan in the Claude desktop app, one Sonnet session per task, through to merged pull requests), `/bushido:task` (take one task from its issue to a squash-merged pull request), `/bushido:test` (choose and apply verification techniques), `/bushido:rust` (the judgment calls in writing Rust) and `/bushido:init` (set up the `just` contract in a project).
 
 ## Install
 

@@ -350,4 +350,75 @@ if jq -e '([.rules[].type] | contains(["required_linear_history", "required_sign
 if grep -q -- "--method POST repos/o/r/rulesets" "$T/gh.log"; then pass "protect.sh creates the ruleset when there is none"; else fail "protect.sh did not POST: $(<"$T/gh.log")"; fi
 if "$G/protect.sh" o/r >/dev/null 2>&1; then fail "protect.sh ran without a required check"; else pass "protect.sh refuses without a required check"; fi
 
+echo "--- the plan check"
+# A fake gh answers each issue query from issues/<number>.json.
+plan=$T/plan
+mkdir -p "$plan/bin" "$plan/issues"
+cat >"$plan/bin/gh" <<'EOF'
+#!/usr/bin/env bash
+if [[ $1 == repo ]]; then echo o/r; exit; fi
+for arg; do if [[ $arg == number=* ]]; then cat "$PLAN_ISSUES/${arg#number=}.json"; fi; done
+EOF
+chmod +x "$plan/bin/gh"
+# issue NUMBER TYPE LABELS BLOCKERS [TASK...]: BLOCKERS is "NUMBER:TYPE:STATE,..." or "-", and each
+# TASK is "NUMBER:STATE:BLOCKERS" with BLOCKERS as "NUMBER/PARENT/STATE,..." or "-".
+issue() {
+  local number=$1 type=$2 labels=$3 blockers=$4
+  shift 4
+  jq -n --arg n "$number" --arg type "$type" --arg labels "$labels" --arg blockers "$blockers" '
+    def list: if . == "-" then [] else split(",") end;
+    def page: {totalCount: length, nodes: .};
+    {data: {repository: {issue: {number: ($n | tonumber), title: "T\($n)", state: "OPEN", issueType: {name: $type},
+      labels: ($labels | list | map({name: .}) | page),
+      blockedBy: ($blockers | list | map(split(":") | {number: (.[0] | tonumber), state: .[2], issueType: {name: .[1]}, parent: null, repository: {nameWithOwner: "o/r"}}) | page),
+      subIssues: ($ARGS.positional | map(split(":") | {number: (.[0] | tonumber), state: .[1], blockedBy: (.[2] | list | map(split("/") | {number: (.[0] | tonumber), state: .[2], issueType: {name: "Task"}, parent: {number: (.[1] | tonumber)}, repository: {nameWithOwner: "o/r"}}) | page)}) | page)
+    }}}}' --args "$@" >"$plan/issues/$number.json"
+}
+check_plan() {
+  OUT=$(PATH=$plan/bin:$PATH PLAN_ISSUES=$plan/issues "$hookbash" "$here/plugin/skills/plan/check.sh" "$@" 2>"$T/err")
+  CODE=$?
+  ERR=$(<"$T/err")
+}
+issue 1 Feature ready - 10:OPEN:- 11:OPEN:10/1/OPEN
+issue 2 Feature ready 1:Feature:OPEN 20:OPEN:-
+issue 3 Feature - 2:Feature:OPEN,1:Feature:OPEN 30:OPEN:-
+check_plan 3
+expect "a plan that keeps the rules passes" 0
+if [[ $OUT == $'#1 ready: T1\n#2 ready: T2\n#3 not ready: T3' ]]; then pass "it lists the target after its predecessors, and what is ready"; else fail "plan order: $OUT"; fi
+issue 4 Feature ready -
+check_plan 4
+expect "a Feature without Tasks is not ready, whatever its label" 0 "#4 not ready"
+issue 5 Feature ready 12:Task:OPEN 50:OPEN:-
+check_plan 5
+expect "a Feature blocked by a Task is refused" 1 "Feature #5 is blocked by #12, which is not a Feature"
+issue 6 Feature ready 1:Feature:OPEN 60:OPEN:10/1/OPEN
+check_plan 6
+expect "a Task blocked from outside its Feature is refused" 1 "#60 in Feature #6 is blocked by #10, which is not its sibling"
+issue 7 Feature ready 8:Feature:OPEN 70:OPEN:-
+issue 8 Feature ready 7:Feature:OPEN 80:OPEN:-
+issue 9 Feature ready 8:Feature:OPEN 90:OPEN:-
+check_plan 9
+expect "Features that block each other are refused" 1 "in a loop: #7, #8."
+issue 13 Feature ready - 130:OPEN:131/13/OPEN 131:OPEN:130/13/OPEN
+check_plan 13
+expect "Tasks that block each other are refused" 1 "in a loop: #130, #131."
+issue 14 Feature ready 12:Task:CLOSED,1:Feature:CLOSED 140:OPEN:10/1/CLOSED 141:CLOSED:10/1/OPEN
+check_plan 14
+expect "closed issues break no rule" 0
+if [[ $OUT == "#14 ready: T14" ]]; then pass "a closed blocker is not a predecessor"; else fail "closed blocker listed: $OUT"; fi
+issue 15 Task ready -
+check_plan 15
+expect "a target that is not a Feature is refused" 1 "#15 is not a Feature"
+issue 16 Feature ready - 160:OPEN:-
+jq '.data.repository.issue.subIssues.totalCount = 101' "$plan/issues/16.json" >"$plan/issues/17.json"
+check_plan 17
+expect "an issue with more links than were read is refused, not half checked" 2 "more links than"
+jq '.data.repository.issue.blockedBy = {totalCount: 1, nodes: [{number: 1, state: "OPEN", issueType: {name: "Feature"}, parent: null, repository: {nameWithOwner: "x/y"}}]}' "$plan/issues/16.json" >"$plan/issues/18.json"
+check_plan 18
+expect "a blocker in another repository is refused" 1 "another repository"
+check_plan 404
+expect "an issue that cannot be read is an error" 2 "#404"
+check_plan
+expect "no issue number is a usage error" 2 "usage"
+
 finish

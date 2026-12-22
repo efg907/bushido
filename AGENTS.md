@@ -21,7 +21,7 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 - Nothing here duplicates what Claude Code already does: permissions, sandbox, auto mode, `/code-review`, `/init`, reloading `CLAUDE.md` after compaction.
 - Every hook fails closed: bad input, a missing `jq` or `just`, a justfile that doesn't parse, or any unplanned failure exits 2 with the fix (`lib.sh`'s `die` and its `ERR` trap). Enforced by `tests/hooks.sh`.
 - `tests/hooks.sh` never touches the machine running it: every case gets a temporary HOME, git repository and git config, and it unsets the `GIT_DIR`-style variables a git hook exports, so its pre-push run cannot reach this repository. `tests/probe.sh` is the opt-in exception: it uses your `claude` login and calls the model.
-- The hooks run on macOS's `/bin/bash` 3.2: no `mapfile`, associative arrays or `${var,,}`. Enforced by `tests/hooks.sh`, which runs every hook under `/bin/bash`.
+- The hooks run on macOS's `/bin/bash` 3.2: no `mapfile`, associative arrays or `${var,,}`. Enforced by `tests/hooks.sh`, which runs every hook under `/bin/bash`, but only on a Mac: CI is Linux, so the pre-push hook and the stop gate are what check it.
 
 ## Conventions
 - Nothing is pushed to `main`: a GitHub ruleset refuses it. Work in a worktree on a branch, open a pull request with a Conventional Commit title, and squash-merge it once CI and the title check pass. `just protect` re-applies the ruleset and merge settings.

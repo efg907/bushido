@@ -52,4 +52,4 @@ If the repository lacks a label, create it first: `gh label create ready --descr
 
 To change an approved plan, remove the label first, and restore it only on a new yes. If a call fails, stop and report what was filed; the Feature stays unlabeled.
 
-End by giving the owner the command to run: `/bushido:execute <feature>`.
+End by giving the owner the commands to run, one `/bushido:execute <feature>` for each Feature `check.sh` lists, in that order: it refuses a Feature that is still blocked.

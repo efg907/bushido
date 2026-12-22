@@ -1,20 +1,20 @@
 ---
 name: execute
-description: Build a feature plan labeled `ready`, along with its predecessors, one Sonnet session per Task as each unblocks, through to merged pull requests.
+description: Build an unblocked feature plan labeled `ready`, one Sonnet session per Task as each unblocks, through to merged pull requests.
 argument-hint: [Feature issue number]
 model: opus
 disable-model-invocation: true
 ---
 
-Execute the plan in Feature issue $ARGUMENTS, together with its predecessors.
+Execute the plan in Feature issue $ARGUMENTS.
 
 You coordinate; the task sessions write the code. GitHub holds all the state, so running this again resumes where it stopped.
 
 ## 1. Check that it is ready
-Run `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>`. Start nothing unless it passes and every Feature it lists is ready; otherwise show the owner what it printed and point to `/bushido:plan <feature>`.
+Run `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>`. Start nothing unless it passes and lists only this Feature, as ready. Otherwise show the owner what it printed and what comes first: `/bushido:execute` for the first Feature listed if that one is ready, or else `/bushido:plan <feature>`.
 
 ## 2. Start every unblocked Task
-Start a Task when it is open with no open blocker, its Feature has no open blocker either, neither is labeled `human`, and it has no session or open pull request yet. For an open pull request whose session is gone, start a session that finishes it.
+Start a Task when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session or open pull request yet. For an open pull request whose session is gone, start a session that finishes it.
 
 Never start a `human` Task. Once it is unblocked, tell the owner it is theirs to do and what waits on it.
 
@@ -25,7 +25,7 @@ The brief gives the Task and Feature numbers, says the owner approved merging th
 ## 3. Continue as tasks land
 When a session reports, check GitHub: the Task is done when its pull request is merged and its issue is closed. Then start whatever that unblocked. If only `human` Tasks and what they block remain, report that and stop; the owner runs this again once those are closed.
 
-When a session is stuck, answer it if the plan already does. If a Feature's plan must change, start nothing more, remove its `ready` label, and take the change to the owner.
+When a session is stuck, answer it if the plan already does. If the plan itself must change, start nothing more, remove the `ready` label, and take the change to the owner.
 
-## 4. Close each Feature
-Once a Feature's Tasks are all closed, check the feature on the main branch against its design. Propose any gap to the owner as a new Task; otherwise close the Feature, then start what that unblocked. Once the target is closed, report what landed, and offer to archive the sessions.
+## 4. Finish
+Once every Task is closed, check the feature on the main branch against its design. Propose any gap to the owner as a new Task; otherwise close the Feature. Report what landed and which Features that unblocked, and offer to archive the sessions.

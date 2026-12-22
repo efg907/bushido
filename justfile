@@ -14,7 +14,7 @@ test:
 
 # The ruleset and merge settings this repository runs under; safe to re-run.
 protect:
-    plugin/skills/init/github/protect.sh efg907/bushido "check (ubuntu-latest)" "check (macos-latest)" title
+    plugin/skills/init/github/protect.sh efg907/bushido check title
 
 probe:
     ./tests/probe.sh

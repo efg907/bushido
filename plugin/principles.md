@@ -35,7 +35,8 @@ Tests are the specification and the oracle. `/bushido:test` picks the technique 
 - Extract on the third occurrence. Before that, duplication beats the wrong abstraction.
 
 ## Process
-- Planned work is GitHub issues: a Feature issue holds the design, and each Task is its sub-issue, ordered by "blocked by"; a defect is a Bug. The next piece of work is an open task with no open blocker. `/bushido:plan` writes them and labels an approved Feature `ready-for-agent`, `/bushido:execute` builds it, and `/bushido:task` takes one task to a merged pull request. A fix, chore or docs change nobody planned needs no issue.
+- Planned work is GitHub issues: a Feature issue holds the design, and each Task is its sub-issue, ordered by "blocked by"; a defect is a Bug. The next piece of work is an open task with no open blocker. `/bushido:plan` writes them and labels an approved Feature `ready`, `/bushido:execute` builds it, and `/bushido:task` takes one task to a merged pull request. A fix, chore or docs change nobody planned needs no issue.
+- A Feature's predecessors are the other open issues that block it or any of its Tasks, the parents of those issues, and the predecessors of all of these in turn. An issue is ready, planned and approved by the owner, when it or its parent is labeled `ready`, and needs a person when it or its parent is labeled `human`. Label the Feature, not its Tasks. A Task or Bug gets `ready` only when it has no parent, and `human` when it needs a person but its Feature as a whole does not.
 - One task, one branch, one worktree, one small, reversible pull request.
 - Follow the issue: build what the task's issue and its parent specify. Add no feature, abstraction or dependency they do not ask for.
 - When the code proves the plan wrong, stop and raise it.

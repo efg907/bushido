@@ -1,0 +1,17 @@
+---
+name: task
+description: "Take one task from its issue, or an unplanned fix, to a squash-merged pull request: set up the worktree, build, review and land. Use when starting a planned task, committing, pushing, or opening or merging a pull request."
+argument-hint: "[Task issue number]"
+---
+
+One task is one branch in one worktree, landing as one squash-merged pull request, so each commit on the main branch is one task. For a change nobody planned, skip what concerns the issue.
+
+1. **Set up.** Work in a worktree, never the main checkout. In a new one, if the justfile has a `setup-worktree` recipe, run `just setup-worktree "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"` before anything else: it reuses what the main checkout already built.
+2. **Build.** Read the Task and its parent Feature, and implement the Task as specified. If the code proves the plan wrong, stop and report.
+3. **Review.** Check the diff against the Task's Scope and Done, line by line: build what is missing and remove what nobody asked for. Then run `/code-review` on it. Fix what is cheap now and expensive later: bugs, missing tests, and mistakes in anything other code or saved data will come to depend on. List the rest in the pull request.
+4. **Open the pull request.** Sign every commit; their messages are free, since the squash folds them away.
+   - The title becomes the commit's subject, in Conventional Commits. Choose the type by effect: `feat` adds behavior, `fix` corrects it, `revert` undoes a change, and the rest change no behavior. Mark a change that breaks what users rely on with `!` and a `BREAKING CHANGE:` footer; no check can tell.
+   - The description becomes its body: why the change was made and what it ruled out. End it with `Closes #<issue>`.
+5. **Land.** Watch CI and fix what fails. Squash-merge once it is green, but only if the owner approved merging this pull request; otherwise report that it is ready. Leave a worktree the Claude app made for the app to remove.
+
+A repository without the ruleset and title check gets them from `/bushido:init`.

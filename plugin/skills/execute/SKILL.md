@@ -21,12 +21,9 @@ Start a Task when it is open, not labeled `ready-for-human`, every issue in its 
 
 Never start a `ready-for-human` Task. Once it is unblocked, tell the owner it is theirs to do and what waits on it.
 
-Fast-forward the main checkout, then give each such Task its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app.
+Run `git fetch origin`, so the new worktrees start from the current main branch. Then give each such Task its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app.
 
-The brief gives the Task and Feature numbers, says the owner approved merging this Task's pull request, and asks the session to:
-1. Read both issues and implement the Task as specified. If the code proves the plan wrong, stop and report.
-2. Check the diff against the Task's Scope and Done, line by line: build what is missing and remove what nobody asked for. Then run `/code-review` on it. Fix what is cheap now and expensive later: bugs, missing tests, and mistakes in anything other code or saved data will come to depend on. List the rest in the pull request.
-3. Land it with `/bushido:land`: open the pull request, watch CI, fix what fails and squash-merge once it is green. Leave the worktree for the app to remove.
+The brief gives the Task and Feature numbers, says the owner approved merging this Task's pull request, and tells the session to follow `/bushido:task <task>`. Add nothing the issues or that skill already say.
 
 ## 3. Continue as tasks land
 When a session reports, check GitHub: the Task is done when its pull request is merged and its issue is closed. Then start whatever that unblocked. If only `ready-for-human` Tasks and what they block remain, report that and stop; the owner runs this again once those are closed.

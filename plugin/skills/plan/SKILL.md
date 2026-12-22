@@ -38,7 +38,7 @@ What is in, and what is left out or belongs to another task.
 What it builds on, and the contracts it must honor or provide.
 
 ## Done
-The observable behavior that proves it.
+The observable behavior that proves it, and the public interface where a test observes it.
 ```
 
 ## 4. File it

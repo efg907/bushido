@@ -28,6 +28,7 @@ data=$(jq -ce --arg repo "$repo" --arg at "$(date '+%Y-%m-%d %H:%M')" '
   | [$features[] | select(any(.labels, .blockedBy; .totalCount != (.nodes | length))) | "#\(.number)"] as $cut
   | if $cut != [] then error("more links or labels than this reads in one query: \($cut | join(", "))") else . end
   | ($features | map(.number)) as $numbers
+  | ($features | map(select(any(.labels.nodes[]; .name == "ready") and .subIssuesSummary.total > 0) | .number)) as $planned
   | def drawn: .repository.nameWithOwner == $repo and IN(.number; $numbers[]);
   ($features | map({key: "\(.number)", value: [.blockedBy.nodes[] | select(drawn) | .number]}) | from_entries) as $by
   # Every Feature that blocks this one, directly or through others, each read once, so a loop ends.
@@ -42,10 +43,11 @@ data=$(jq -ce --arg repo "$repo" --arg at "$(date '+%Y-%m-%d %H:%M')" '
     # Leave out a blocker that another one waits on, unless they wait on each other.
     by: [$direct[] as $b | $b | select(any($direct[]; waits_on($b) and (. as $d | $b | waits_on($d) | not)) | not)],
     other: [.blockedBy.nodes[] | select(.state == "OPEN" and (drawn | not)) | "\(.repository.nameWithOwner | if . == $repo then "" else . end)#\(.number)"],
+    # free: needs a plan and can have one now, since every open Feature it waits on is planned.
     state: (if .subIssuesSummary.completed > 0 then "started"
-      elif any(.blockedBy.nodes[]; .state == "OPEN") then "blocked"
-      elif any(.labels.nodes[]; .name == "ready") and .subIssuesSummary.total > 0 then "ready"
-      else "free" end)}))}' <<<"$pages") || die "cannot work out the graph of $repo (the error is above)"
+      elif IN($n; $planned[]) then if any(.blockedBy.nodes[]; .state == "OPEN") then "planned" else "ready" end
+      elif all(.blockedBy.nodes[]; .state != "OPEN" or drawn) and $above["\($n)"] - $planned == [] then "free"
+      else "blocked" end)}))}' <<<"$pages") || die "cannot work out the graph of $repo (the error is above)"
 
 # The page holds the data in a script element, which `</` in a title could close.
 page=$(<"$(dirname "$0")/page.html")

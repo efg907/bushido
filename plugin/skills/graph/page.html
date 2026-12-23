@@ -4,17 +4,17 @@
 <meta name="viewport" content="width=device-width">
 <title>Feature graph</title>
 <style>
-:root{color-scheme:light dark;--line:light-dark(#ccc,#444);--started:light-dark(#d5f0e6,#085041);--ready:light-dark(#dceafb,#0c447c);--free:light-dark(#e8e6fd,#3c3489);--blocked:light-dark(#eee,#383838)}
+:root{color-scheme:light dark;--line:light-dark(#ccc,#444);--started:light-dark(#d5f0e6,#085041);--ready:light-dark(#dceafb,#0c447c);--planned:light-dark(#fff,#1b1b1b);--free:light-dark(#e8e6fd,#3c3489);--blocked:light-dark(#eee,#383838)}
 body{margin:0;padding:20px;font:15px/1.5 system-ui,sans-serif;background:light-dark(#fff,#1b1b1b);color:light-dark(#222,#eee)}
 h1{font-size:22px;margin:0}h2{font-size:17px;margin:24px 0 8px}p{margin:4px 0 12px}
 .key span{display:inline-block;padding:2px 10px;margin:0 6px 6px 0;border-radius:4px}
-.key .started{background:var(--started)}.key .ready{background:var(--ready)}.key .free{background:var(--free)}.key .blocked{background:var(--blocked)}
+.key .started{background:var(--started)}.key .ready{background:var(--ready)}.key .planned{background:var(--planned);outline:1px solid var(--line)}.key .free{background:var(--free)}.key .blocked{background:var(--blocked)}
 #graph{overflow:auto;border:1px solid var(--line);border-radius:6px;padding:12px}
-#graph svg{min-width:900px}#graph .node{cursor:pointer}#graph .started rect{fill:var(--started)!important}#graph .ready rect{fill:var(--ready)!important}#graph .free rect{fill:var(--free)!important}#graph .blocked rect{fill:var(--blocked)!important}#graph .loop rect{stroke:light-dark(#a32d2d,#f09595)!important;stroke-width:3px!important}a{color:inherit}#loops{color:light-dark(#a32d2d,#f09595)}
+#graph svg{min-width:900px}#graph .node{cursor:pointer}#graph .started rect{fill:var(--started)!important}#graph .ready rect{fill:var(--ready)!important}#graph .planned rect{fill:var(--planned)!important}#graph .free rect{fill:var(--free)!important}#graph .blocked rect{fill:var(--blocked)!important}#graph .loop rect{stroke:light-dark(#a32d2d,#f09595)!important;stroke-width:3px!important}a{color:inherit}#loops{color:light-dark(#a32d2d,#f09595)}
 </style>
 <h1 id="title"></h1>
 <p id="at"></p>
-<p class="key"><span class="started">Started, tasks done</span><span class="ready">Ready to build</span><span class="free">Unblocked, needs a plan</span><span class="blocked">Blocked</span></p>
+<p class="key"><span class="started">Started, tasks done</span><span class="ready">Ready to build</span><span class="planned">Planned, blocked</span><span class="free">Can be planned now</span><span class="blocked">Blocked, cannot be planned yet</span></p>
 <p id="loops"></p>
 <div id="graph">Drawing…</div>
 <h2>Backlog</h2>

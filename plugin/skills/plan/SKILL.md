@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Design an unblocked feature and split it into tasks, filed as GitHub issues and labeled `ready` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
+description: Design a feature and split it into tasks, filed as GitHub issues and labeled `ready` for `/bushido:execute`. Use when asked to plan, design, architect or break down a feature for someone else to build.
 argument-hint: [feature or its issue number]
 model: opus
 ---
@@ -9,8 +9,10 @@ Plan: $ARGUMENTS
 
 Plan the feature, not the code. A decision belongs here only if another task depends on it. Leave the rest to the implementer, who has the repository, the Task and its Feature issue.
 
-## 1. Check that nothing blocks it
-If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`. Plan nothing unless it passes and lists only the target: a blocker that is planned but not built can still change what the target builds on. Otherwise show the owner what it printed and what comes first: how to fix each broken rule, or else, for the first Feature listed, `/bushido:execute` if it is ready and `/bushido:plan` if not. The target can be planned once every Feature listed before it is built and closed.
+## 1. Check that what blocks it is planned
+If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`. Plan nothing unless it passes and lists every Feature before the target as ready. Otherwise show the owner what it printed and what comes first: how to fix each broken rule, or else `/bushido:plan` for the first Feature listed as not ready.
+
+Those Features are planned but not built, so read the design and the open Tasks of each: the target builds on the contracts they promise, not only on the code as it is. Name in the target's design each contract it relies on and the Feature that provides it, since `/bushido:execute` checks them against what was built.
 
 ## 2. Design the feature
 - Read the project's instructions, its architecture and the code around the feature.
@@ -26,7 +28,7 @@ The design is settled when no decision is left open or silently assumed, and the
 The target may prove to need a Feature that does not block it yet, whether filed or not. Stop designing the target and plan that one first, since the target builds on its contracts:
 1. Agree the blocker with the owner. File it as a Feature if it has no issue, with what the target needs from it as its body, and block the target on it, filing the target too if it has no issue. Write what is settled so far in the target's issue.
 2. Unless it is already `ready`, start an Opus session for it with `mcp__ccd_session__start_session`: model `claude-opus-5-6`, no worktree. Its brief says to follow `/bushido:plan <blocker>` and settle the design with the owner there. Then end your turn.
-3. Once `check.sh <feature>` lists the blocker as ready, read its design and finish planning the target here. This blocker may still be open: section 1 refuses only to start. If the blocker is itself blocked, its session refuses it; leave the target unplanned and tell the owner what comes first.
+3. Once `check.sh <feature>` lists the blocker as ready, read its design and finish planning the target here. If the blocker waits on a Feature that is not ready, its session refuses it; leave the target unplanned and tell the owner what comes first.
 
 ## 3. Split it into Tasks
 Each Task is a vertical slice: a thin, complete path through every layer it needs, never one layer alone, so it can be seen working when it lands. It fits one fresh session and one reviewable pull request, and leaves the main branch working. Refactoring that makes the rest easy comes first, as its own Task. Block a Task on every sibling it builds on or would collide with: unblocked Tasks run in parallel. A Task that needs work from several Features belongs in the latest of them. Together they deliver the whole scope and nothing more.

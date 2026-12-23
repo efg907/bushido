@@ -29,7 +29,9 @@ File the proposals the owner accepted, and their intentions, broken down into Fe
 
 File each, blockers first: `gh issue create --type Feature --title "<feature>" --body-file - --blocked-by <numbers>`, omitting `--blocked-by` when nothing blocks it, and adding `--milestone` when one clearly fits. A stub's body says what is wanted. For an intention, keep the owner's words where they are specific, with the reasons and limits they gave, and invent neither: planning asks for what is missing. For a proposal, give the evidence the owner accepted. It holds no design, Tasks or `ready` label: those are `/bushido:plan`'s. Block it only on a Feature it clearly builds on, and block a filed Feature on a prerequisite the owner accepted: `gh issue edit <feature> --add-blocked-by <number>`. Planning finds the rest.
 
-Show the owner what you filed. The stubs join the scope.
+Record each proposal the owner turned down for good, so that no later run proposes it again: file it the same way, without blockers, with their reason in its body, then `gh issue close <number> --reason "not planned"`. One they only put off, or did not answer, is not turned down: leave it unfiled.
+
+Show the owner what you filed and what you closed. The open stubs join the scope.
 
 ## 3. Start a session for every Feature that can be planned
 Plan a Feature in scope when it is open and not `ready`, no Task of it has started, it is not labeled `human`, no session is planning it yet, and `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>` passes and lists every Feature before it as ready. Its blockers need a plan, not a build. If one of them is outside the scope and not `ready`, it is in scope too (section 0); if it is labeled `human`, tell the owner what waits on it.

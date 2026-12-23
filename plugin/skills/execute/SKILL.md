@@ -13,6 +13,9 @@ You coordinate; the task sessions write the code. GitHub holds all the state, so
 ## 1. Check that it is ready
 Run `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>`. Start nothing unless it passes and lists only this Feature, as ready. Otherwise show the owner what it printed and what comes first: for the first Feature listed, `/bushido:execute` if it is ready and `/bushido:plan` if not.
 
+### Before the first Task
+A plan can be written before its blockers are built, so check it against what they became. Skip this only when a Task here already has a session or a pull request, since the build has then begun. Run `git fetch origin` and read `origin/main`, not the checkout. Take each Feature in `gh issue view <feature> --json blockedBy`, and any other the plan names as providing a contract, and compare what this plan expects of it with what its Tasks' merged pull requests built: does each contract hold, and is any Task here already done or no longer a fit? Settle each difference as section 4 does: correct a fact yourself, and take a change to the scope, design or contracts to the owner before starting anything. Tell the owner what you checked and what you corrected.
+
 ## 2. Start every unblocked Task
 Start a Task when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session or open pull request yet. A Bug under the Feature counts as a Task. For an open pull request whose session is gone, start a session that finishes it.
 

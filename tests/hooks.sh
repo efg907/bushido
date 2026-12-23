@@ -255,6 +255,26 @@ hook stop-gate "$d" '{}'; touch "$d/broken"; hook stop-gate "$d" '{}'; rm "$d/br
 hook stop-gate "$d" '{"stop_hook_active": true}'
 allows "going back to the green tree lets Claude stop"
 if [[ $(runs) == 2 ]]; then pass "the green tree is remembered across a failure"; else fail "the gate ran $(runs) times, wanted 2"; fi
+d=$(project $'check:\n    @echo checked >> runs\n    @echo GATEFAIL; exit 1')
+echo runs >"$d/.gitignore"
+git -C "$d" add -A && git -C "$d" commit -qm x
+git -C "$d" update-ref refs/remotes/origin/trunk HEAD
+hook stop-gate "$d" '{}'
+expect "without a known default branch the gate runs" 2 "GATEFAIL"
+rm "$d/.git/bushido-gate"
+git -C "$d" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+hook stop-gate "$d" '{}'
+allows "a clean checkout of origin's default branch skips the gate"
+git -C "$d" update-ref refs/remotes/origin/trunk "$(git -C "$d" commit-tree -p HEAD -m later "$(git -C "$d" mktree </dev/null)")"
+hook stop-gate "$d" '{}'
+allows "a clean checkout behind origin's default branch skips the gate"
+if [[ $(runs) == 1 ]]; then pass "what the default branch holds is not checked"; else fail "the gate ran $(runs) times, wanted 1"; fi
+touch "$d/new"
+hook stop-gate "$d" '{}'
+expect "a change on top of the default branch is checked" 2 "GATEFAIL"
+git -C "$d" add -A && git -C "$d" commit -qm y && rm "$d/.git/bushido-gate"
+hook stop-gate "$d" '{}'
+expect "a commit the default branch lacks is checked" 2 "GATEFAIL"
 d=$(project $'check:\n    @true')
 touch "$d/a" && git -C "$d" add a && chmod 000 "$d/.git/index"
 hook stop-gate "$d" '{}'

@@ -1,26 +1,33 @@
 ---
 name: masterplan
-description: Plan a whole backlog, or a chosen part of it. Files the owner's new intentions as Feature stubs, then starts one Opus session per unblocked Feature to plan it.
-argument-hint: "[scope: Features, a milestone or a theme; default: every open Feature]"
+description: Plan a whole project, or a chosen part of it. Finds the Features nobody has filed yet, files them and the owner's intentions as stubs, then starts one Opus session per unblocked Feature to plan it.
+argument-hint: "[scope; default: the whole project] [intentions to add]"
 model: opus
 disable-model-invocation: true
 ---
 
-Plan the backlog. Scope, or every open Feature if empty: $ARGUMENTS
+Masterplan: $ARGUMENTS
 
 You coordinate; each planning session designs its Feature with the owner. GitHub holds the plans, so running this again resumes where it stopped.
 
-## 1. Ask for intentions while you read the backlog
-Before any tool call, ask the owner whether they have intentions to add to the backlog, in their own words and at any size, or none. Don't wait for the answer to start reading, and don't use a tool that blocks on it:
+## 0. Set the scope
+The scope is the whole project unless the owner names a part of it: Features, a milestone, an area or a theme. It bounds every step below, except that whatever a Feature in scope needs in order to work is in scope too. Anything else they passed is an intention (section 1). State the scope you took in one line. Ask only if what they named could mean different parts of the project.
+
+## 1. Find what is missing
+Before any tool call, ask the owner whether they have intentions to add, in their own words and at any size, unless they passed some. They are optional: look for missing Features either way. Don't wait for the answer to start, and don't use a tool that blocks on it:
 - Follow `/bushido:graph` to draw the graph and show it.
-- Read the open Features in scope, and the open issues that are not Features, Tasks or Bugs. Look for Features that overlap or duplicate each other, a Feature too big to be one, a missing or backwards blocker, and an issue that should be a Feature.
+- Read what the project is for and what it already does: its instructions, `README.md`, architecture and code. Then read the Features in scope, open and closed, and the open issues that are not Features, Tasks or Bugs.
+- Look for Features nobody has filed: what must exist before a filed Feature can work, what connects Features that are each planned as if alone, and what the project's purpose calls for that neither the code nor an issue covers. Check each against the code and the issues, closed ones included, so that you propose nothing that is built, filed or already turned down.
+- Look for faults in what is filed: Features that overlap, a Feature too big to be one, a missing or backwards blocker, and an issue that should be a Feature.
 
-Report what is wrong in the backlog, each with the fix you recommend, and the Features you would plan now (section 3). Unless the owner has already answered, end your turn by asking about the intentions again. Start no planning session before they answer. Change an existing issue only on their yes.
+Show the owner the missing Features, numbered, prerequisites first, then connections, then additions. Give each what it delivers, the evidence that it is missing, what it blocks or is blocked by, and whether you recommend it. A few that matter beat a long list, and none is a fine answer. Then list the faults, each with its fix.
 
-## 2. File the intentions as stubs
-If the owner has none, go on. Otherwise break what they said into Features. Each delivers something that can be used or seen working once its predecessors have landed, and is small enough to design in one session. Where an open Feature already covers an intention, propose adding it there instead. Ask only when different readings would give different Features.
+End your turn by asking which to file and fix, and again for intentions if they have not answered. File no proposal and change no existing issue without their yes, and start no planning session before they answer.
 
-File each, blockers first: `gh issue create --type Feature --title "<feature>" --body-file - --blocked-by <numbers>`, omitting `--blocked-by` when nothing blocks it, and adding `--milestone` when one clearly fits. A stub's body says what the owner wants, keeping their words where they are specific, and the reasons and limits they gave. Invent neither: planning asks for what is missing. It holds no design, Tasks or `ready` label: those are `/bushido:plan`'s. Block it only on a Feature it clearly builds on; planning finds the rest.
+## 2. File the stubs
+File the proposals the owner accepted, and their intentions, broken down into Features. Each Feature delivers something that can be used or seen working once its predecessors have landed, and is small enough to design in one session. Where an open Feature already covers an intention, propose adding it there instead. Ask only when different readings would give different Features.
+
+File each, blockers first: `gh issue create --type Feature --title "<feature>" --body-file - --blocked-by <numbers>`, omitting `--blocked-by` when nothing blocks it, and adding `--milestone` when one clearly fits. A stub's body says what is wanted. For an intention, keep the owner's words where they are specific, with the reasons and limits they gave, and invent neither: planning asks for what is missing. For a proposal, give the evidence the owner accepted. It holds no design, Tasks or `ready` label: those are `/bushido:plan`'s. Block it only on a Feature it clearly builds on, and block a filed Feature on a prerequisite the owner accepted: `gh issue edit <feature> --add-blocked-by <number>`. Planning finds the rest.
 
 Show the owner what you filed. The stubs join the scope.
 
@@ -43,4 +50,4 @@ If a session filed a new Feature that blocks its target, that Feature joins the 
 Archive a session with `mcp__ccd_session_mgmt__archive_session` once its Feature is planned and fits the others.
 
 ## 5. Finish
-Once every Feature you started is planned, or its session left it unplanned because something must be built first, draw the graph again. Report what was filed and planned, the `/bushido:execute <feature>` commands to run, in an order that respects the blockers, and the Features that still wait, each with what must be built first. Once those are built, the owner runs this again.
+Once every Feature you started is planned, or its session left it unplanned because something must be built first, draw the graph again. Report what was filed and planned, and the Features that still wait, each with what must be built first. Building is not part of this skill: start none and hand over no build order. Once those blockers are built, the owner runs this again.

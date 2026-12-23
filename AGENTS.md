@@ -13,8 +13,8 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 - `plugin/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share.
 - `plugin/principles.md`: injected at every session start, compaction included. It must stay under 10,000 characters.
 - `plugin/skills/init/github/`: the ruleset, `protect.sh`, the pull request title check and `committed.toml`, shared by this repository and every project `init` sets up. `tests/hooks.sh` checks that this repository's copies match.
-- `plugin/skills/`: `plan` (design an unblocked feature, split it into tasks and label it `ready`), `execute` (build an approved, unblocked plan, one Sonnet session per task), `task` (take one task from its issue to a merged pull request), `graph` (draw the open Features and what blocks them), `test` (verification techniques), `rust` (writing Rust) and `init` (set up the contract in a project).
-- `plugin/skills/plan/check.sh`: checks a Feature and its predecessors on GitHub against the blocking rules in `principles.md`. `plan` and `execute` both run it.
+- `plugin/skills/`: `masterplan` (file new intentions as Feature stubs and plan the unblocked backlog, one Opus session per Feature), `plan` (design an unblocked feature, split it into tasks and label it `ready`), `execute` (build an approved, unblocked plan, one Sonnet session per task), `task` (take one task from its issue to a merged pull request), `graph` (draw the open Features and what blocks them), `test` (verification techniques), `rust` (writing Rust) and `init` (set up the contract in a project).
+- `plugin/skills/plan/check.sh`: checks a Feature and its predecessors on GitHub against the blocking rules in `principles.md`. `masterplan`, `plan` and `execute` all run it.
 - `plugin/skills/graph/`: `graph.sh` reads the Features from GitHub and puts them in `page.html`, which draws them. `tests/hooks.sh` covers the script; the drawing is checked by looking at it.
 - `tests/hooks.sh`: the behavior specification of the hooks and scripts. Treat it as the oracle.
 - `.claude-plugin/marketplace.json`: the local marketplace this machine installs from.

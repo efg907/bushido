@@ -24,6 +24,13 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     die "could not hash the work tree, so the gate cannot tell what changed (git add failed above)"
   tree=$(GIT_INDEX_FILE=$scratch/index git write-tree) ||
     die "could not hash the work tree, so the gate cannot tell what changed (git write-tree failed above)"
+  # A clean checkout of a commit that origin's default branch holds has nothing of Claude's to fix,
+  # and `just check` may refuse that branch by name.
+  if git rev-parse --quiet --verify 'refs/remotes/origin/HEAD^{commit}' >/dev/null &&
+    git merge-base --is-ancestor HEAD refs/remotes/origin/HEAD &&
+    [[ $tree == "$(git rev-parse 'HEAD^{tree}')" ]]; then
+    exit 0
+  fi
   if [[ -f $state ]]; then
     green=$(sed -n 's/^green //p' "$state")
     grep -qxF "green $tree" "$state" && exit 0

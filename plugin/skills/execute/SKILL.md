@@ -1,12 +1,14 @@
 ---
 name: execute
-description: Build an unblocked feature plan labeled `ready`, one Sonnet session per Task as each unblocks, through to merged pull requests.
-argument-hint: [Feature issue number]
+description: Build an unblocked feature plan labeled `ready`, or fix the open Bugs, one Sonnet session per Task or Bug as each unblocks, through to merged pull requests.
+argument-hint: "<Feature issue number> | bugs [scope]"
 model: opus
 disable-model-invocation: true
 ---
 
-Execute the plan in Feature issue $ARGUMENTS.
+Execute: $ARGUMENTS
+
+A number is a Feature issue whose plan to build. `bugs` fixes the open Bugs instead: read "Fixing Bugs" at the end first, since it changes the sections before it.
 
 You coordinate; the task sessions write the code. GitHub holds all the state, so running this again resumes where it stopped.
 
@@ -21,7 +23,7 @@ Start a Task when it is open with no open blocker, neither it nor its Feature is
 
 Never start a `human` Task. Once it is unblocked, tell the owner it is theirs to do and what waits on it.
 
-Run `git fetch origin`, so the new worktrees start from the current main branch. Then give each such Task its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app.
+Run `${CLAUDE_SKILL_DIR}/../task/sync.sh`, so that the new worktrees start from the current main branch and the main checkout keeps up. If it refuses, tell the owner why; the worktrees are still current unless it could not fetch. Then give each such Task its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app.
 
 The brief gives the Task and Feature numbers, says the owner approved merging this Task's pull request, and tells the session to follow `/bushido:task <task>`. Add nothing the issues or that skill already say.
 
@@ -43,3 +45,12 @@ Archive a session with `mcp__ccd_session_mgmt__archive_session` once its Task is
 
 ## 5. Finish
 Once every Task is closed, check the feature on the main branch against its design. Propose any gap to the owner as a new Task; otherwise close the Feature. Report what landed, what was recorded along the way, and which Features that unblocked.
+
+## Fixing Bugs
+`/bushido:execute bugs` fixes every open Bug, or only those in the scope that follows it: issue numbers, a Feature, a milestone, an area or a theme. Running it is the owner's yes to fix each one and merge its pull request, so a Bug needs no `ready` label. Sections 2 to 4 apply with each Bug as a Task, and these replace the rest:
+
+- **Instead of section 1,** list them: `gh issue list --type Bug --state open --limit 1000 --json number,title,body,labels,milestone,parent,blockedBy`. Read them all before starting any, since nobody planned them to run side by side. Bugs with one cause go to one session, whose brief names each. Of Bugs whose fixes would touch the same code, start one and hold the others until it lands. Show the owner the order, what you grouped or held, and what waits on an open blocker outside the scope or on a person. Then start without waiting for an answer.
+- **A Bug that does not reproduce:** check it yourself on the current main branch. If you agree, give the owner the evidence and propose closing it. Close it only on their yes.
+- **A Bug whose fix needs a decision** the issue does not settle, such as a change to a design or a contract: take it to the owner with a recommendation, write the answer in the issue, then tell the session. Keep the others going.
+- **A Bug found along the way** is recorded as section 4 says and does not join this run, unless it blocks a Bug in it.
+- **Instead of section 5,** finish once every Bug in scope is closed or waits on the owner. Report what was fixed, what waits and on what, and the Bugs recorded along the way. Close no Feature.

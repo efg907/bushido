@@ -350,6 +350,28 @@ if jq -e '([.rules[].type] | contains(["required_linear_history", "required_sign
 if grep -q -- "--method POST repos/o/r/rulesets" "$T/gh.log"; then pass "protect.sh creates the ruleset when there is none"; else fail "protect.sh did not POST: $(<"$T/gh.log")"; fi
 if "$G/protect.sh" o/r >/dev/null 2>&1; then fail "protect.sh ran without a required check"; else pass "protect.sh refuses without a required check"; fi
 
+echo "--- fast-forwarding the main checkout"
+up=$T/sync-up; co=$T/sync-co
+git init -q -b main "$up" && git -C "$up" commit -q --allow-empty -m one
+git clone -q "$up" "$co" && git -C "$co" worktree add -q -b topic "$T/sync-tree"
+sync() { OUT=$(cd "$1" && "$hookbash" "$here/plugin/skills/task/sync.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err"); }
+at_origin() { [[ $(git -C "$co" rev-parse HEAD) == $(git -C "$up" rev-parse main) ]]; }
+upstream() { echo "$1" >"$up/f" && git -C "$up" add f && git -C "$up" commit -q -m "$1"; }
+upstream two; sync "$co"
+expect "a stale checkout is fast-forwarded" 0
+if at_origin; then pass "it reaches origin's default branch"; else fail "the checkout is still behind"; fi
+upstream three; topic=$(git -C "$T/sync-tree" rev-parse HEAD); sync "$T/sync-tree"
+expect "it works from a worktree" 0
+if at_origin && [[ $(git -C "$T/sync-tree" rev-parse HEAD) == "$topic" ]]; then pass "the main checkout moves and the worktree does not"; else fail "wrong checkout moved"; fi
+upstream four; echo mine >"$co/f"; sync "$co"
+expect "changes in the way are refused" 1 "cannot be fast-forwarded"
+if [[ $(<"$co/f") == mine ]] && ! at_origin; then pass "the changes are kept"; else fail "the refused checkout changed"; fi
+git -C "$co" checkout -q f; git -C "$co" switch -q -c other; sync "$co"
+expect "a checkout on another branch is left alone" 1 "is on 'other', not 'main'"
+if at_origin; then fail "another branch was moved"; else pass "the other branch does not move"; fi
+git -C "$co" switch -q main; git -C "$co" commit -q --allow-empty -m local; sync "$co"
+expect "a checkout with commits of its own is refused" 1 "commits of its own"
+
 echo "--- the plan check"
 # A fake gh answers each issue query from issues/<number>.json.
 plan=$T/plan

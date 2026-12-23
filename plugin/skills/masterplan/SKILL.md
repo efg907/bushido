@@ -16,7 +16,7 @@ The scope is the whole project unless the owner names a part of it: Features, a 
 ## 1. Find what is missing
 Before any tool call, ask the owner whether they have intentions to add, in their own words and at any size, unless they passed some. They are optional: look for missing Features either way. Don't wait for the answer to start, and don't use a tool that blocks on it:
 - Follow `/bushido:graph` to draw the graph and show it.
-- Read what the project is for and what it already does: its instructions, `README.md`, architecture and code. Then read the Features in scope, open and closed, and the open issues that are not Features, Tasks or Bugs.
+- Run `${CLAUDE_SKILL_DIR}/../task/sync.sh` so that you read current code, or read `origin/main` if it refuses, and tell the owner why. Read what the project is for and what it already does: its instructions, `README.md`, architecture and code. Then read the Features in scope, open and closed, and the open issues that are not Features, Tasks or Bugs.
 - Look for Features nobody has filed: what must exist before a filed Feature can work, what connects Features that are each planned as if alone, and what the project's purpose calls for that neither the code nor an issue covers. Check each against the code and the issues, closed ones included, so that you propose nothing that is built, filed or already turned down.
 - Look for faults in what is filed: Features that overlap, a Feature too big to be one, a missing or backwards blocker, and an issue that should be a Feature.
 

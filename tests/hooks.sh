@@ -461,7 +461,9 @@ draw "3 Feature - 0/0 1:OPEN,2:OPEN" "2 Feature - 0/0 1:OPEN" "1 Feature - 0/0 -
 expect "a repository's Features are drawn" 0
 drawn "a link that a longer path implies is left out, and so are Tasks" "$links" "1< 2<1 3<2"
 draw "1 Feature ready 0/2 -" "2 Feature ready 0/0 -" "3 Feature ready 0/2 1:OPEN" "4 Feature ready 1/2 1:OPEN" "5 Feature ready 0/2 9:CLOSED"
-drawn "each Feature's state follows its label, Tasks and open blockers" 'map(.state) | join(" ")' "ready free blocked started ready"
+drawn "each Feature's state follows its label, Tasks and open blockers" 'map(.state) | join(" ")' "ready free planned started ready"
+draw "1 Feature ready 1/2 -" "2 Feature ready 0/2 1:OPEN" "3 Feature - 0/0 2:OPEN" "4 Feature - 0/0 3:OPEN" "5 Feature ready 0/2 3:OPEN" "6 Feature - 0/0 5:OPEN" "7 Feature - 0/0 1:OPEN,8:OPEN" "8 Task ready 0/2 -"
+drawn "a Feature can be planned once everything it waits on is planned" 'map(.state) | join(" ")' "started planned free blocked planned blocked blocked"
 draw "1 Feature - 0/0 2:OPEN,3:OPEN" "2 Feature - 0/0 3:OPEN" "3 Feature - 0/0 2:OPEN" "4 Feature - 0/0 1:OPEN"
 drawn "a loop is marked, but not what waits on it" 'map(select(.loop) | .number) | join(" ")' "2 3"
 drawn "every link into a loop is drawn" "$links" "1<2,3 2<3 3<2 4<1"

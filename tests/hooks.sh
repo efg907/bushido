@@ -530,9 +530,13 @@ OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plu
 expect "a page that cannot be written is an error" 2 "cannot write"
 
 echo "--- the live feature graph"
+# The real gh finds the repository through git, so it needs a folder that still exists.
+sed 's|echo o|git rev-parse --git-dir >/dev/null \&\& echo o|' "$graph/bin/gh" >"$graph/gh" && cat "$graph/gh" >"$graph/bin/gh"
+clone=$(project '')
+git -C "$clone" commit -q --allow-empty -m one && git -C "$clone" worktree add -q "$graph/worktree"
 # serve [OPTION...]: run serve.py over pages.json, for a run that ends by itself.
 serve() {
-  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open "$@" 2>"$T/err")
+  OUT=$(cd "$clone" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -545,7 +549,7 @@ echo 'not json' >"$graph/pages.json"
 serve --port 0
 expect "a graph that cannot be drawn is not served" 2 "graph.sh:"
 draw "1 Feature ready 0/2 -"
-PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open --port 0 >"$graph/log" 2>&1 &
+(cd "$graph/worktree" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json exec python3 "$here/plugin/skills/graph/serve.py" --no-open --port 0) >"$graph/log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null; rm -rf "$T"' EXIT
 url=''
@@ -572,6 +576,9 @@ cp "$graph/bin/gh" "$graph/gh" && sed 's|o/r|o/other|' "$graph/gh" >"$graph/bin/
 serve --port "${url##*:}"
 expect "a port that something else holds is an error" 2 "--port"
 cp "$graph/gh" "$graph/bin/gh"
+git -C "$clone" worktree remove "$graph/worktree"
+get /fresh
+expect "the server outlives the worktree it was started in" 200 '"done":1,"total":2'
 echo 'not json' >"$graph/pages.json"
 get /fresh
 expect "a refresh that fails says why" 502 "graph.sh:"

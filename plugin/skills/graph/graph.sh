@@ -43,11 +43,10 @@ data=$(jq -ce --arg repo "$repo" --arg at "$(date '+%Y-%m-%d %H:%M')" '
     # Leave out a blocker that another one waits on, unless they wait on each other.
     by: [$direct[] as $b | $b | select(any($direct[]; waits_on($b) and (. as $d | $b | waits_on($d) | not)) | not)],
     other: [.blockedBy.nodes[] | select(.state == "OPEN" and (drawn | not)) | "\(.repository.nameWithOwner | if . == $repo then "" else . end)#\(.number)"],
-    # free: needs a plan and can have one now, since every open Feature it waits on is planned.
-    state: (if .subIssuesSummary.completed > 0 then "started"
-      elif IN($n; $planned[]) then if any(.blockedBy.nodes[]; .state == "OPEN") then "planned" else "ready" end
-      elif all(.blockedBy.nodes[]; .state != "OPEN" or drawn) and $above["\($n)"] - $planned == [] then "free"
-      else "blocked" end)}))}' <<<"$pages") || die "cannot work out the graph of $repo (the error is above)"
+    state: (if .subIssuesSummary.completed > 0 then "active" elif IN($n; $planned[]) then "ready" else "design" end),
+    blocked: any(.blockedBy.nodes[]; .state == "OPEN")}
+    # A design can be planned while it is blocked, once every open Feature it waits on is planned.
+    | .plannable = (.state == "design" and $above["\($n)"] - $planned == [] and .other == [])))}' <<<"$pages") || die "cannot work out the graph of $repo (the error is above)"
 
 # The page holds the data in a script element, which `</` in a title could close.
 page=$(<"$(dirname "$0")/page.html")

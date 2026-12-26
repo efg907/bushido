@@ -4,65 +4,198 @@
 <meta name="viewport" content="width=device-width">
 <title>Feature graph</title>
 <style>
-:root{color-scheme:light dark;--line:light-dark(#ccc,#444);--started:light-dark(#d5f0e6,#085041);--ready:light-dark(#dceafb,#0c447c);--planned:light-dark(#fff,#1b1b1b);--free:light-dark(#e8e6fd,#3c3489);--blocked:light-dark(#eee,#383838)}
-body{margin:0;padding:20px;font:15px/1.5 system-ui,sans-serif;background:light-dark(#fff,#1b1b1b);color:light-dark(#222,#eee)}
-h1{font-size:22px;margin:0}h2{font-size:17px;margin:24px 0 8px}p{margin:4px 0 12px}
-.key span{display:inline-block;padding:2px 10px;margin:0 6px 6px 0;border-radius:4px}
-.key .started{background:var(--started)}.key .ready{background:var(--ready)}.key .planned{background:var(--planned);outline:1px solid var(--line)}.key .free{background:var(--free)}.key .blocked{background:var(--blocked)}
-#graph{overflow:auto;border:1px solid var(--line);border-radius:6px;padding:12px}
-#graph svg{min-width:900px}#graph .node{cursor:pointer}#graph .started rect{fill:var(--started)!important}#graph .ready rect{fill:var(--ready)!important}#graph .planned rect{fill:var(--planned)!important}#graph .free rect{fill:var(--free)!important}#graph .blocked rect{fill:var(--blocked)!important}#graph .loop rect{stroke:light-dark(#a32d2d,#f09595)!important;stroke-width:3px!important}a{color:inherit}#loops{color:light-dark(#a32d2d,#f09595)}
+/* The fills share one lightness, so only the hue says what they mean. The borders differ in lightness too: at one lightness, red and green look the same to some colorblind readers. */
+:root{color-scheme:light dark;--page:light-dark(oklch(.985 .003 255),oklch(.19 .01 255));--ink:light-dark(oklch(.27 .02 255),oklch(.93 .01 255));--muted:light-dark(oklch(.5 .02 255),oklch(.7 .02 255));--line:light-dark(oklch(.9 .01 255),oklch(.3 .015 255));--edge:light-dark(oklch(.7 .02 255),oklch(.5 .02 255));--bad:light-dark(oklch(.55 .16 20),oklch(.7 .14 20))}
+.active{--fill:light-dark(oklch(.94 .035 160),oklch(.3 .055 160));--mark:light-dark(oklch(.7 .13 160),oklch(.5 .11 160))}
+.ready{--fill:light-dark(oklch(.94 .035 255),oklch(.3 .055 255));--mark:light-dark(oklch(.64 .14 255),oklch(.54 .13 255))}
+.design{--fill:light-dark(oklch(.94 .005 255),oklch(.3 .01 255));--mark:light-dark(oklch(.7 .015 255),oklch(.52 .015 255))}
+.active,.ready,.design{--rim:var(--mark)}.blocked{--rim:var(--bad)}
+body{margin:0;padding:24px;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink)}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 14px}h2 small{font-weight:400;color:var(--muted);margin-left:6px}
+p{margin:4px 0 0}#at{color:var(--muted)}#loops{color:var(--bad)}a{color:inherit}ul{margin:0;padding-left:20px}
+#key{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;padding:12px 0;background:var(--page)}
+#key>span>i{display:inline-block;width:12px;height:12px;margin-right:7px;border:1.5px solid var(--rim);border-radius:3px;background:var(--fill);vertical-align:-2px}#key b{margin-left:5px;font-weight:400;color:var(--muted)}
+section{padding:20px 0;border-top:1px solid var(--line)}
+/* Cards with no link in their milestone wrap in rows, and so do the rest until they are laid out. */
+.scroll{overflow-x:auto;padding:3px;margin:-3px}.drawing,.loose{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 32px}.drawing{position:relative}.drawing:not(:empty)+.loose:not(:empty){margin-top:14px}.drawing svg{position:absolute;inset:0}
+.card{box-sizing:border-box;width:var(--card,168px);padding:8px 11px 11px;border:1.5px solid var(--rim);border-radius:8px;background:var(--fill);cursor:pointer}
+.card.loop{border-width:3px;border-style:dashed}.card.picked,.card:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.card header{display:flex;justify-content:space-between;margin-bottom:3px}.card header,.card small{font-size:12px;color:var(--muted)}.card small{display:block;margin-top:3px}
+.card a{margin:-8px -11px 0 0;padding:8px 10px 2px;text-decoration:none}.card a:hover{color:var(--ink)}
+.meter{display:flex;gap:2px;margin-top:8px}.meter i{flex:0 1 12px;height:4px;border-radius:1px;background:color-mix(in oklab,var(--mark) 65%,var(--fill))}.meter i.done{background:light-dark(var(--mark),oklch(from var(--mark) .78 c h))}
+#key .meter{display:inline-flex;margin:0 7px 0 0;vertical-align:3px}#key .meter i{width:12px}
+path{fill:none;stroke:var(--edge);stroke-width:1.25}marker path{fill:var(--edge);stroke:none}
+[data-feature],[data-from]{transition:opacity .12s}.tracing :is([data-feature],[data-from]):not(.lit){opacity:.18}
 </style>
 <h1 id="title"></h1>
 <p id="at"></p>
-<p class="key"><span class="started">Started, tasks done</span><span class="ready">Ready to build</span><span class="planned">Planned, blocked</span><span class="free">Can be planned now</span><span class="blocked">Blocked, cannot be planned yet</span></p>
 <p id="loops"></p>
-<div id="graph">Drawing…</div>
-<h2>Backlog</h2>
-<ul id="loose"></ul>
+<div id="key"></div>
+<main id="graph"></main>
+<svg width="0" height="0"><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></svg>
 <script type="application/json" id="data">@DATA@</script>
 <script type="module">
 const {repo, at, features} = JSON.parse(document.getElementById('data').textContent);
 const $ = id => document.getElementById(id);
+const add = (parent, tag, props = {}) => parent.appendChild(Object.assign(document.createElement(tag), props));
 document.title = `${repo} feature graph`;
 $('title').textContent = document.title;
-$('at').textContent = `${features.length} open features, read ${at}. Links a longer path already implies are not drawn.`;
+$('at').textContent = `${features.length} open features, read ${at}. Click one to see everything it waits on and everything that waits on it, in every milestone. Links a longer path already implies are left out.`;
 const loops = features.filter(f => f.loop);
 if (loops.length) $('loops').textContent = `These block each other in a loop: ${loops.map(f => '#' + f.number).join(', ')}`;
 
-// A backlog feature is drawn only when one with a milestone waits on it.
-const drawn = features.filter(f => f.milestone);
-for (const f of drawn) for (const b of f.by) if (!drawn.some(d => d.number === b)) drawn.push(features.find(d => d.number === b));
-for (const f of features.filter(f => !drawn.includes(f))) {
-  const li = $('loose').appendChild(document.createElement('li')), a = li.appendChild(document.createElement('a'));
-  a.href = f.url; a.textContent = `#${f.number} ${f.title}`;
-  const waits = [...f.by.map(b => '#' + b), ...f.other];
-  if (waits.length) li.append(` (waits on ${waits.join(', ')})`);
+for (const [name, label, has] of [...['active', 'ready', 'design'].map(s => [s, s[0].toUpperCase() + s.slice(1), f => f.state === s]), ['blocked', 'Blocked', f => f.blocked]]) {
+  const count = features.filter(has).length;
+  if (!count) continue;
+  const item = add($('key'), 'span');
+  add(item, 'i', {className: name});
+  item.append(label);
+  add(item, 'b', {textContent: count});
 }
 
-const text = s => s.replace(/[^\p{L}\p{N} .,:;()\/-]/gu, c => `#${c.codePointAt(0)};`);
-const groups = Map.groupBy(drawn, f => f.milestone?.number ?? Infinity);
-const lines = ['flowchart LR'];
-for (const [number, members] of [...groups].sort(([a], [b]) => a - b)) {
-  lines.push(`subgraph m${number}["${text(members[0].milestone?.title ?? 'Backlog')}"]`);
-  for (const f of members) lines.push(`n${f.number}["${text(f.title)}<br/>${text('#' + f.number)}${f.done ? ` · ${f.done}/${f.total}` : ''}${f.other.length ? `<br/>${text(`also waits on ${f.other.join(', ')}`)}` : ''}"]:::${f.state}`, ...(f.loop ? [`class n${f.number} loop`] : []));
-  lines.push('end');
-}
-for (const f of drawn) for (const b of f.by) lines.push(`n${b} --> n${f.number}`);
-const scheme = matchMedia('(prefers-color-scheme: dark)');
-// Mermaid fixes its colors when it draws.
-scheme.addEventListener('change', () => location.reload());
-if (!drawn.length) $('graph').textContent = 'No open Feature has a milestone.';
-else try {
-  const {default: mermaid} = await import('https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs');
-  const {default: elk} = await import('https://cdn.jsdelivr.net/npm/@mermaid-js/layout-elk@0.2.3/dist/mermaid-layout-elk.esm.min.mjs');
-  mermaid.registerLayoutLoaders(elk);
-  mermaid.initialize({startOnLoad: false, layout: 'elk', theme: scheme.matches ? 'dark' : 'default', flowchart: {useMaxWidth: true, nodeSpacing: 14, rankSpacing: 36, wrappingWidth: 190, padding: 8}});
-  $('graph').innerHTML = (await mermaid.render('drawing', lines.join('\n'))).svg;
-  // Mermaid puts each node's id, n and its issue number, in the id of its element.
-  for (const node of document.querySelectorAll('#graph .node')) {
-    const f = features.find(f => node.id.includes(`-n${f.number}-`));
-    if (f) node.addEventListener('click', () => open(f.url));
+const waiters = Map.groupBy(features.flatMap(f => f.by.map(b => [b, f.number])), ([b]) => b);
+const reach = (start, next) => {
+  const seen = new Set([start]);
+  for (const n of seen) for (const m of next(n)) seen.add(m);
+  return seen;
+};
+// Everything a Feature waits on and everything that waits on it, itself included in both.
+const upstream = number => reach(number, n => features.find(f => f.number === n).by);
+const downstream = number => reach(number, n => (waiters.get(n) ?? []).map(([, w]) => w));
+
+const addMeter = (parent, state, done, total) => {
+  const meter = add(parent, 'span', {className: `meter ${state}`, role: 'img', ariaLabel: `${done} of ${total} tasks done`, title: `${done} of ${total} tasks done`});
+  for (let i = 0; i < total; i++) add(meter, 'i', {className: i < done ? 'done' : ''});
+};
+const tasks = add($('key'), 'span');
+addMeter(tasks, 'ready', 1, 3);
+tasks.append('Tasks, done and left');
+
+const section = (title, members) => {
+  const s = add($('graph'), 'section'), h = add(s, 'h2', {textContent: title});
+  add(h, 'small', {textContent: members.length});
+  return s;
+};
+const addCard = (parent, f) => {
+  const card = add(parent, 'div', {className: ['card', f.state, f.blocked && 'blocked', f.loop && 'loop'].filter(Boolean).join(' '), tabIndex: 0, role: 'button'});
+  card.dataset.feature = f.number;
+  const header = add(card, 'header');
+  // Only where it helps to choose what to do next.
+  const waiting = f.blocked ? 0 : downstream(f.number).size - 1;
+  add(header, 'span', {textContent: `#${f.number}${waiting ? ` · blocking ${waiting}` : ''}`});
+  add(header, 'a', {href: f.url, target: '_blank', rel: 'noopener', textContent: '↗', ariaLabel: `Open issue #${f.number}`});
+  add(card, 'div', {textContent: f.title});
+  if (f.plannable) add(card, 'small', {textContent: 'Can be planned now'});
+  if (f.other.length) add(card, 'small', {textContent: `After ${f.other.join(', ')}, not a Feature here`});
+  if (f.total) addMeter(card, f.state, f.done, f.total);
+};
+
+// Each milestone is its own drawing: a blocker in another one shows when its Feature is clicked, not as a wire across the page.
+const milestones = [...Map.groupBy(features.filter(f => f.milestone), f => f.milestone.number)].sort(([a], [b]) => a - b);
+const drawings = milestones.map(([, members]) => {
+  const box = add(section(members[0].milestone.title, members), 'div', {className: 'scroll'});
+  const drawing = add(box, 'div', {className: 'drawing'}), loose = add(box, 'div', {className: 'loose'});
+  const linked = new Set(members.flatMap(f => f.by.filter(b => members.some(m => m.number === b)).flatMap(b => [b, f.number])));
+  for (const f of members) addCard(linked.has(f.number) ? drawing : loose, f);
+  return drawing;
+});
+
+const backlog = features.filter(f => !f.milestone);
+if (backlog.length) {
+  const list = add(section('Backlog', backlog), 'ul');
+  for (const f of backlog) {
+    const li = add(list, 'li');
+    li.dataset.feature = f.number;
+    add(li, 'a', {href: f.url, textContent: `#${f.number} ${f.title}`});
+    const waits = [...f.by.map(b => '#' + b), ...f.other];
+    if (waits.length) li.append(` (after ${waits.join(', ')})`);
   }
-} catch (error) { $('graph').textContent = `Cannot draw the graph: ${error.message}`; }
+}
+if (!features.length) $('graph').textContent = 'No open Features.';
+
+const clear = () => {
+  $('graph').classList.remove('tracing');
+  document.querySelector('.picked')?.classList.remove('picked');
+};
+const trace = number => {
+  clear();
+  const paths = [upstream(number), downstream(number)];
+  for (const e of document.querySelectorAll('[data-feature]')) e.classList.toggle('lit', paths.some(p => p.has(+e.dataset.feature)));
+  for (const e of document.querySelectorAll('[data-from]')) e.classList.toggle('lit', paths.some(p => p.has(+e.dataset.from) && p.has(+e.dataset.to)));
+  document.querySelector(`.card[data-feature="${number}"]`).classList.add('picked');
+  $('graph').classList.add('tracing');
+};
+document.addEventListener('click', event => {
+  if (event.target.closest('a')) return;
+  const card = event.target.closest('.card');
+  if (!card || card.classList.contains('picked')) clear(); else trace(+card.dataset.feature);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') clear();
+  else if (event.key === 'Enter' && event.target.matches('.card')) trace(+event.target.dataset.feature);
+});
+
+const line = ([first, ...rest]) => rest.reduce((d, p, i) => {
+  const next = rest[i + 1];
+  if (!next) return `${d}L${p.x} ${p.y}`;
+  // Round the corner at p, by at most half of either side.
+  const from = rest[i - 1] ?? first, toward = q => {
+    const length = Math.hypot(q.x - p.x, q.y - p.y) || 1, t = Math.min(6, length / 2) / length;
+    return `${p.x + (q.x - p.x) * t} ${p.y + (q.y - p.y) * t}`;
+  };
+  return `${d}L${toward(from)}Q${p.x} ${p.y} ${toward(next)}`;
+}, `M${first.x} ${first.y}`);
+const svg = (parent, tag, attributes) => {
+  const e = parent.appendChild(document.createElementNS('http://www.w3.org/2000/svg', tag));
+  for (const [name, value] of Object.entries(attributes)) e.setAttribute(name, value);
+  return e;
+};
+const minimum = 168, gap = 32;
+const measure = (elk, cards) => elk.layout({
+  id: 'root',
+  layoutOptions: {'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL', 'elk.separateConnectedComponents': false, 'elk.padding': '[top=0,left=0,bottom=0,right=0]', 'elk.spacing.nodeNode': 14, 'elk.layered.spacing.nodeNodeBetweenLayers': gap},
+  children: [...cards].map(([number, card]) => ({id: `${number}`, width: card.offsetWidth, height: card.offsetHeight})),
+  edges: features.filter(f => cards.has(f.number)).flatMap(f => f.by.filter(b => cards.has(b)).map(b => ({id: `${b}-${f.number}`, sources: [`${b}`], targets: [`${f.number}`]}))),
+});
+const layOut = async (elk, drawing) => {
+  const box = drawing.parentElement, room = box.clientWidth - 6;
+  const cards = new Map([...drawing.querySelectorAll('.card')].map(card => [+card.dataset.feature, card]));
+  const setCard = width => box.style.setProperty('--card', `${Math.max(minimum, Math.floor(width))}px`);
+  if (!cards.size) {
+    const columns = Math.max(1, Math.floor((room + gap) / (minimum + gap)));
+    return setCard((room - gap * (columns - 1)) / columns);
+  }
+  // Lay out the narrowest cards to count the columns, then share out the room that is left.
+  setCard(minimum);
+  const narrow = await measure(elk, cards), columns = new Set(narrow.children.map(c => c.x)).size;
+  setCard(minimum + (room - narrow.width) / columns);
+  const {width, height, children, edges} = await measure(elk, cards);
+  for (const {id, x, y} of children) Object.assign(cards.get(+id).style, {position: 'absolute', left: `${x}px`, top: `${y}px`});
+  Object.assign(drawing.style, {width: `${width}px`, height: `${height}px`});
+  drawing.querySelector('svg')?.remove();
+  const wires = svg(drawing, 'svg', {width, height});
+  drawing.prepend(wires);
+  for (const {sources, targets, sections: [s]} of edges) svg(wires, 'path', {d: line([s.startPoint, ...s.bendPoints ?? [], s.endPoint]), 'marker-end': 'url(#arrow)', 'data-from': sources[0], 'data-to': targets[0]});
+};
+if (drawings.length) try {
+  await new Promise((resolve, reject) => add(document.head, 'script', {
+    src: 'https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js', crossOrigin: 'anonymous',
+    integrity: 'sha384-G7RH8ez7kpffN3O+tRxwnt/61VCdW5K2Ul6vdYDqeTaTn4qE2hfnIQhqVgjN6eXJ',
+    onload: resolve, onerror: () => reject(new Error('elkjs did not load from cdn.jsdelivr.net; check the network and reload')),
+  }));
+  const elk = new ELK();
+  const draw = async () => {
+    await Promise.all(drawings.map(drawing => layOut(elk, drawing)));
+    // The links are new, so light those of a Feature already clicked.
+    const picked = document.querySelector('.picked');
+    if (picked) trace(+picked.dataset.feature);
+  };
+  let drawn = draw(), timer;
+  await drawn;
+  addEventListener('resize', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { drawn = drawn.then(draw); }, 150);
+  });
+} catch (error) { $('graph').prepend(Object.assign(document.createElement('p'), {textContent: `Cannot draw the links: ${error.message}`})); }
 </script>
 </html>

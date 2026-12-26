@@ -12,7 +12,7 @@
 .active,.ready,.design{--rim:var(--mark)}.blocked{--rim:var(--bad)}
 body{margin:0;padding:24px;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink)}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 14px}h2 small{font-weight:400;color:var(--muted);margin-left:6px}
-p{margin:4px 0 0}#at{color:var(--muted)}#loops{color:var(--bad)}a{color:inherit}ul{margin:0;padding-left:20px}
+p{margin:4px 0 0}#at,#fresh{color:var(--muted)}#loops,#fresh.failed{color:var(--bad)}a{color:inherit}ul{margin:0;padding-left:20px}
 #key{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;padding:12px 0;background:var(--page)}
 #key>span>i{display:inline-block;width:12px;height:12px;margin-right:7px;border:1.5px solid var(--rim);border-radius:3px;background:var(--fill);vertical-align:-2px}#key b{margin-left:5px;font-weight:400;color:var(--muted)}
 section{padding:20px 0;border-top:1px solid var(--line)}
@@ -29,6 +29,7 @@ path{fill:none;stroke:var(--edge);stroke-width:1.25}marker path{fill:var(--edge)
 </style>
 <h1 id="title"></h1>
 <p id="at"></p>
+<p id="fresh" role="status">Checking GitHub for changes…</p>
 <p id="loops"></p>
 <div id="key"></div>
 <main id="graph"></main>
@@ -40,7 +41,7 @@ const $ = id => document.getElementById(id);
 const add = (parent, tag, props = {}) => parent.appendChild(Object.assign(document.createElement(tag), props));
 document.title = `${repo} feature graph`;
 $('title').textContent = document.title;
-$('at').textContent = `${features.length} open features, read ${at}. Click one to see everything it waits on and everything that waits on it, in every milestone. Links a longer path already implies are left out.`;
+$('at').textContent = `${features.length} open features. Click one to see everything it waits on and everything that waits on it, in every milestone. Links a longer path already implies are left out.`;
 const loops = features.filter(f => f.loop);
 if (loops.length) $('loops').textContent = `These block each other in a loop: ${loops.map(f => '#' + f.number).join(', ')}`;
 
@@ -133,6 +134,23 @@ document.addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') clear();
   else if (event.key === 'Enter' && event.target.matches('.card')) trace(+event.target.dataset.feature);
+});
+
+// The page is as last read, so read GitHub again, and reload if that changed anything but the time.
+const refresh = async () => {
+  const response = await fetch('/fresh'), text = await response.text();
+  if (!response.ok) throw new Error(text);
+  const now = JSON.parse(new DOMParser().parseFromString(text, 'text/html').getElementById('data').textContent);
+  if (JSON.stringify(now.features) === JSON.stringify(features)) return $('fresh').textContent = `Up to date with GitHub, read ${now.at}.`;
+  sessionStorage.setItem('picked', document.querySelector('.picked')?.dataset.feature ?? '');
+  location.reload();
+};
+const kept = sessionStorage.getItem('picked');
+sessionStorage.removeItem('picked');
+if (kept && document.querySelector(`.card[data-feature="${kept}"]`)) trace(+kept);
+refresh().catch(error => {
+  $('fresh').className = 'failed';
+  $('fresh').textContent = `This is from ${at}. It could not be read again: ${error.message}`;
 });
 
 const line = ([first, ...rest]) => rest.reduce((d, p, i) => {

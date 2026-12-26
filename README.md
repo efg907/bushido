@@ -18,6 +18,16 @@ claude plugin install bushido@bushido
 
 The plugin loads from this directory, so an edit here reaches every session at its next start, or at once with `/reload-plugins`.
 
+## The feature graph
+
+`/bushido:graph` serves the graph for as long as its Claude session runs. To keep it open without one, link the server into your `PATH` once, then run `feature-graph` in a clone of any project. It needs `gh`, `jq` and Python 3.
+
+```sh
+ln -s ~/code/bushido/plugin/skills/graph/serve.py ~/.local/bin/feature-graph
+```
+
+Each project keeps its own address, and every load of the page reads GitHub again. A task counts as done when its issue is closed.
+
 ## The hooks
 
 | Hook | Event | Does |

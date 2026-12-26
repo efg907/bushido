@@ -529,4 +529,54 @@ draw "1 Feature - 0/0 -"
 OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "a page that cannot be written is an error" 2 "cannot write"
 
+echo "--- the live feature graph"
+# serve [OPTION...]: run serve.py over pages.json, for a run that ends by itself.
+serve() {
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open "$@" 2>"$T/err")
+  CODE=$?
+  ERR=$(<"$T/err")
+}
+# get PATH [CURL-OPTION...]: ask the running server; sets CODE to the HTTP status and OUT to the body.
+get() {
+  CODE=$(curl -s -m 20 -o "$graph/body" -w '%{http_code}' "${@:2}" "$url$1")
+  OUT=$(<"$graph/body") ERR=''
+}
+echo 'not json' >"$graph/pages.json"
+serve --port 0
+expect "a graph that cannot be drawn is not served" 2 "graph.sh:"
+draw "1 Feature ready 0/2 -"
+PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open --port 0 >"$graph/log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null; rm -rf "$T"' EXIT
+url=''
+for _ in {1..100}; do
+  url=$(grep -o 'http://localhost:[0-9]*' "$graph/log") && break
+  sleep 0.1
+done
+get /
+expect "the server gives the page" 200 '"done":0,"total":2'
+draw "1 Feature ready 1/2 -"
+get /
+expect "the page comes at once, as last read" 200 '"done":0,"total":2'
+get /fresh
+expect "a fresh page is read from GitHub" 200 '"done":1,"total":2'
+get /
+expect "the page then holds what was read" 200 '"done":1,"total":2'
+get / -H 'Host: evil.example'
+expect "a page on another site cannot read the graph through its own name" 403
+get /other
+expect "nothing else is served" 404
+serve --port "${url##*:}"
+expect "a second server for the repository points at the first" 0 "$url"
+cp "$graph/bin/gh" "$graph/gh" && sed 's|o/r|o/other|' "$graph/gh" >"$graph/bin/gh"
+serve --port "${url##*:}"
+expect "a port that something else holds is an error" 2 "--port"
+cp "$graph/gh" "$graph/bin/gh"
+echo 'not json' >"$graph/pages.json"
+get /fresh
+expect "a refresh that fails says why" 502 "graph.sh:"
+get /
+expect "a refresh that fails keeps the last page" 200 '"done":1,"total":2'
+kill "$server"
+
 finish

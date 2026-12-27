@@ -2,7 +2,7 @@
 """Serve the feature graph of the repository this runs in, read again from GitHub on every load.
 
 `/` is the page as last read, so it comes at once. The page then asks for `/fresh`, which reads
-GitHub, and reloads if anything changed.
+GitHub, and draws itself again if anything changed.
 """
 
 import argparse

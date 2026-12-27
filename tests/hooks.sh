@@ -464,12 +464,12 @@ check_plan
 expect "no issue number is a usage error" 2 "usage"
 
 echo "--- the feature graph"
-# A fake gh answers the one query from pages.json.
+# A fake gh answers the query for every Feature from pages.json, and the one for a single Feature from details.json.
 graph=$T/graph
 mkdir -p "$graph/bin"
 cat >"$graph/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-if [[ $1 == repo ]]; then echo o/r; else cat "$GRAPH_PAGES"; fi
+if [[ $1 == repo ]]; then echo o/r; elif [[ " $* " == *" number="* ]]; then cat "$(dirname "$GRAPH_PAGES")/details.json"; else cat "$GRAPH_PAGES"; fi
 EOF
 chmod +x "$graph/bin/gh"
 # draw ISSUE...: run graph.sh over these issues and set DATA to what its page draws. An ISSUE is
@@ -538,6 +538,49 @@ draw "1 Feature - 0/0 -"
 OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "a page that cannot be written is an error" 2 "cannot write"
 
+echo "--- a feature's details"
+# details ISSUE...: run details.sh over a Feature with these sub-issues, each written as `draw` takes
+# it, and set OUT to what it prints.
+details() {
+  draw "$@"
+  jq '{data: {repository: {issue: {number: 9, issueType: {name: "Feature"}, bodyHTML: "<p>why</p>",
+    subIssues: ([.[].data.repository.issues.nodes[] | . + {bodyHTML: "<p>\(.title)</p>", repository: {nameWithOwner: "o/r"}}] | {totalCount: length, nodes: .})}}}}' "$graph/pages.json" >"$graph/details.json"
+  redetail 9
+}
+redetail() {
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/details.sh" "$@" 2>"$T/err")
+  CODE=$?
+  ERR=$(<"$T/err")
+}
+# detailed NAME FILTER EXPECTED: the jq FILTER over the details gives EXPECTED.
+detailed() {
+  local got
+  got=$(jq -r "$2" <<<"$OUT" 2>&1)
+  if [[ -n $OUT && $got == "$3" ]]; then pass "$1"; else fail "$1: got '$got', not '$3'"; fi
+}
+details "5 Task - 0/0 - COMPLETED" "3 Task - 0/0 5:CLOSED" "4 Task human 0/0 3:OPEN,5:CLOSED" "2 Bug - 0/0 7:OPEN,8:OPEN:x/y" "6 Task - 0/0 5:CLOSED NOT_PLANNED"
+expect "a Feature's details are read" 0
+detailed "they hold its description and its Tasks', in GitHub's order" '.body, (.tasks | map("\(.number)\(.body)") | join(" "))' $'<p>why</p>\n5<p>T5</p> 3<p>T3</p> 4<p>T4</p> 2<p>T2</p> 6<p>T6</p>'
+detailed "a Task is next once nothing open blocks it" '.tasks | map(.state) | join(" ")' "done next waiting waiting dropped"
+detailed "a link that a longer path implies is left out among Tasks too" '.tasks | map("\(.number)<\(.by | join(","))") | join(" ")' "5< 3<5 4<3 2< 6<"
+detailed "a blocker that is not one of the Tasks is named" '.tasks[3].other | join(" ")' "#7 x/y#8"
+detailed "a Task for a person and a Bug are told apart" '.tasks | map(.type + (if .human then "!" else "" end)) | join(" ")' "Task Task Task! Bug Task"
+details
+detailed "a Feature with no Tasks has details" '.tasks | length' 0
+details "1 Task - 0/0 -"
+cp "$graph/details.json" "$graph/one.json"
+jq '.data.repository.issue.subIssues.totalCount = 101' "$graph/one.json" >"$graph/details.json"
+redetail 9
+expect "a Feature with more Tasks than were read is refused, not half shown" 2 "more"
+jq '.data.repository.issue.subIssues.nodes[0].repository.nameWithOwner = "x/y"' "$graph/one.json" >"$graph/details.json"
+redetail 9
+expect "a Task in another repository is refused, since its number could be another Task's" 2 "x/y#1"
+jq '.data.repository.issue.issueType.name = "Task"' "$graph/one.json" >"$graph/details.json"
+redetail 9
+expect "an issue that is not a Feature has no details" 2 "not a Feature"
+redetail nine
+expect "a Feature is named by its number" 2 "usage"
+
 echo "--- the live feature graph"
 # The real gh finds the repository through git, so it needs a folder that still exists.
 sed 's|echo o|git rev-parse --git-dir >/dev/null \&\& echo o|' "$graph/bin/gh" >"$graph/gh" && cat "$graph/gh" >"$graph/bin/gh"
@@ -577,6 +620,17 @@ get /
 expect "the page then holds what was read" 200 '"done":1,"total":2'
 get / -H 'Host: evil.example'
 expect "a page on another site cannot read the graph through its own name" 403
+details "1 Task - 0/0 -"
+get /feature/9
+expect "a Feature's details are served" 200 '"body":"<p>T1</p>"'
+get /feature/9 -H 'Host: evil.example'
+expect "a page on another site cannot read them either" 403
+echo 'not json' >"$graph/details.json"
+get /feature/9
+expect "details that cannot be read say why" 502 "details.sh:"
+draw "1 Feature ready 1/2 -"
+get /feature/9x
+expect "only a number names a Feature" 404
 get /other
 expect "nothing else is served" 404
 serve --port "${url##*:}"

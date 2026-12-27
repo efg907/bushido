@@ -345,7 +345,7 @@ const openDetails = async f => {
     redraw();
   } catch (error) {
     if (mine.signal.aborted) return;
-    Object.assign(status, {className: 'failed', textContent: `The details could not be read: ${error.message}`});
+    dialog.append(Object.assign(status, {className: 'failed', textContent: `The details could not be shown: ${error.message}`}));
   }
 };
 $('details').addEventListener('close', () => {

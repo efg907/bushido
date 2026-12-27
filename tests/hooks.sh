@@ -472,13 +472,15 @@ cat >"$graph/bin/gh" <<'EOF'
 if [[ $1 == repo ]]; then echo o/r; else cat "$GRAPH_PAGES"; fi
 EOF
 chmod +x "$graph/bin/gh"
-# draw ISSUE...: run graph.sh over these open issues and set DATA to what its page draws. An ISSUE is
-# "NUMBER TYPE LABELS DONE/TOTAL BLOCKERS", with BLOCKERS as "NUMBER:STATE[:REPO],..." or "-".
+# draw ISSUE...: run graph.sh over these issues and set DATA to what its page draws. An ISSUE is
+# "NUMBER TYPE LABELS DONE/TOTAL BLOCKERS [REASON]", with BLOCKERS as "NUMBER:STATE[:REPO],..." or "-",
+# and the REASON it was closed for, if it is not open.
 draw() {
   jq -n '
     def list: if . == "-" then [] else split(",") end;
     def page: {totalCount: length, nodes: .};
     [$ARGS.positional[] | split(" ") | {number: (.[0] | tonumber), title: "T\(.[0])", url: "u\(.[0])", issueType: {name: .[1]}, milestone: null,
+      state: (if .[5] then "CLOSED" else "OPEN" end), stateReason: .[5],
       labels: (.[2] | list | map({name: .}) | page),
       subIssuesSummary: (.[3] | split("/") | {completed: (.[0] | tonumber), total: (.[1] | tonumber)}),
       blockedBy: (.[4] | list | map(split(":") | {number: (.[0] | tonumber), state: .[1], repository: {nameWithOwner: (.[2] // "o/r")}}) | page)}]
@@ -503,6 +505,7 @@ links='map("\(.number)<\(.by | join(","))") | join(" ")'
 draw "3 Feature - 0/0 1:OPEN,2:OPEN" "2 Feature - 0/0 1:OPEN" "1 Feature - 0/0 -" "4 Task - 0/0 -"
 expect "a repository's Features are drawn" 0
 drawn "a link that a longer path implies is left out, and so are Tasks" "$links" "1< 2<1 3<2"
+drawn "every direct open blocker is still listed, and only those" 'map("\(.number)<\(.direct | join(","))") | join(" ")' "1< 2<1 3<1,2"
 draw "1 Feature ready 0/2 -" "2 Feature ready 0/0 -" "3 Feature ready 0/2 1:OPEN" "4 Feature ready 1/2 1:OPEN" "5 Feature ready 0/2 9:CLOSED"
 drawn "each Feature's state follows its label and Tasks, and an open blocker blocks it" "$states" "ready design+ ready! active! ready"
 draw "1 Feature ready 1/2 -" "2 Feature ready 0/2 1:OPEN" "3 Feature - 0/0 2:OPEN" "4 Feature - 0/0 3:OPEN" "5 Feature ready 0/2 3:OPEN" "6 Feature - 0/0 5:OPEN" "7 Feature - 0/0 1:OPEN,8:OPEN" "8 Task ready 0/2 -"
@@ -510,6 +513,12 @@ drawn "a Feature can be planned once everything it waits on is planned" "$states
 draw "1 Feature - 0/0 2:OPEN,3:OPEN" "2 Feature - 0/0 3:OPEN" "3 Feature - 0/0 2:OPEN" "4 Feature - 0/0 1:OPEN"
 drawn "a loop is marked, but not what waits on it" 'map(select(.loop) | .number) | join(" ")' "2 3"
 drawn "every link into a loop is drawn" "$links" "1<2,3 2<3 3<2 4<1"
+draw "1 Feature ready 2/2 - COMPLETED" "2 Feature ready 1/2 1:CLOSED" "3 Feature - 0/0 1:CLOSED,2:OPEN" "4 Feature - 0/0 1:CLOSED NOT_PLANNED" "5 Task - 0/0 - COMPLETED"
+drawn "a closed Feature is not among the open ones" "$links" "2< 3<2"
+drawn "a closed Feature blocks nothing" "$states" "active design!+"
+if [[ $(jq -c '.done | map([.number, .state, .blocked, .plannable, .done, .total])' <<<"$DATA") == '[[1,"done",false,false,2,2]]' ]]; then pass "a Feature closed as completed is done, and one closed as not planned is left out"; else fail "the done Features are wrong: $DATA"; fi
+draw "1 Feature ready 2/2 - COMPLETED" "2 Feature ready 2/2 1:CLOSED COMPLETED" "3 Feature - 0/0 1:CLOSED,2:CLOSED" "4 Feature - 0/0 2:CLOSED,3:OPEN"
+if [[ $(jq -r '.features + .done | sort_by(.number) | map("\(.number)<\(.byAll | join(","))") | join(" ")' <<<"$DATA") == "1< 2<1 3<2 4<3" ]]; then pass "the links among open and done Features leave out what a longer path implies"; else fail "the links with done Features are wrong: $DATA"; fi
 draw "1 Feature - 0/0 7:OPEN,8:OPEN:x/y,2:OPEN:x/y" "2 Feature - 0/0 -" "7 Task - 0/0 -"
 drawn "a blocker that is not one of the Features is named" '.[0] | .blocked, .plannable, (.other | join(" "))' $'true\nfalse\n#7 x/y#8 x/y#2'
 jq '.[0].data.repository.issues.nodes[0].title = "a </script> & \\ b"' "$graph/pages.json" >"$graph/hostile.json" && mv "$graph/hostile.json" "$graph/pages.json"

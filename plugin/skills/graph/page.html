@@ -4,115 +4,176 @@
 <meta name="viewport" content="width=device-width">
 <title>Feature graph</title>
 <style>
-/* The fills share one lightness, so only the hue says what they mean. The borders differ in lightness too: at one lightness, red and green look the same to some colorblind readers. */
-:root{color-scheme:light dark;--page:light-dark(oklch(.985 .003 255),oklch(.19 .01 255));--ink:light-dark(oklch(.27 .02 255),oklch(.93 .01 255));--muted:light-dark(oklch(.5 .02 255),oklch(.7 .02 255));--line:light-dark(oklch(.9 .01 255),oklch(.3 .015 255));--edge:light-dark(oklch(.7 .02 255),oklch(.5 .02 255));--bad:light-dark(oklch(.55 .16 20),oklch(.7 .14 20))}
-.active{--fill:light-dark(oklch(.94 .035 160),oklch(.3 .055 160));--mark:light-dark(oklch(.7 .13 160),oklch(.5 .11 160))}
-.ready{--fill:light-dark(oklch(.94 .035 255),oklch(.3 .055 255));--mark:light-dark(oklch(.64 .14 255),oklch(.54 .13 255))}
-.design{--fill:light-dark(oklch(.94 .005 255),oklch(.3 .01 255));--mark:light-dark(oklch(.7 .015 255),oklch(.52 .015 255))}
-.active,.ready,.design{--rim:var(--mark)}.blocked{--rim:var(--bad)}
+/* GitHub's own colors for issues, from @primer/primitives 11.10.1: --mark is a border, --full a text color. */
+:root{color-scheme:light dark;--page:light-dark(#ffffff,#0d1117);--ink:light-dark(#1f2328,#f0f6fc);--muted:light-dark(#59636e,#9198a1);--line:light-dark(#d1d9e0,#3d444d);--edge:light-dark(#818b98,#656c76);--bad:light-dark(#cf222e,#da3633);--alert:light-dark(#d1242f,#f85149)}
+.active{--fill:light-dark(#dafbe1,#2ea04326);--mark:light-dark(#1a7f37,#238636);--full:light-dark(#1a7f37,#3fb950)}
+.ready{--fill:light-dark(#ddf4ff,#388bfd1a);--mark:light-dark(#0969da,#1f6feb);--full:light-dark(#0969da,#4493f8)}
+.design{--fill:light-dark(#818b981f,#656c7633);--mark:light-dark(#59636e,#656c76);--full:light-dark(#59636e,#9198a1)}
+.done{--fill:light-dark(#fbefff,#ab7df826);--mark:light-dark(#8250df,#8957e5);--full:light-dark(#8250df,#ab7df8)}
 body{margin:0;padding:24px;font:14px/1.4 system-ui,sans-serif;background:var(--page);color:var(--ink)}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 14px}h2 small{font-weight:400;color:var(--muted);margin-left:6px}
-p{margin:4px 0 0}#at,#fresh{color:var(--muted)}#loops,#fresh.failed{color:var(--bad)}a{color:inherit}ul{margin:0;padding-left:20px}
-#key{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;padding:12px 0;background:var(--page)}
-#key>span>i{display:inline-block;width:12px;height:12px;margin-right:7px;border:1.5px solid var(--rim);border-radius:3px;background:var(--fill);vertical-align:-2px}#key b{margin-left:5px;font-weight:400;color:var(--muted)}
+p{margin:4px 0 0}#at,#fresh{color:var(--muted)}#loops,#failed,#fresh.failed{color:var(--alert)}a{color:inherit}ul{margin:0;padding-left:20px}
+#key{view-transition-name:key;position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:4px 20px;padding:12px 0;background:var(--page)}
+#key>span>i{display:inline-block;width:12px;height:12px;margin-right:7px;border:1.5px solid var(--mark);border-radius:3px;background:var(--fill);vertical-align:-2px}#key b{margin-left:5px;font-weight:400;color:var(--muted)}
+#key label{margin-left:auto;cursor:pointer}#key input{margin:0 6px 0 0;vertical-align:-1px;accent-color:var(--ink)}
 section{padding:20px 0;border-top:1px solid var(--line)}
 /* Cards with no link in their milestone wrap in rows, and so do the rest until they are laid out. */
-.scroll{overflow-x:auto;padding:3px;margin:-3px}.drawing,.loose{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 32px}.drawing{position:relative}.drawing:not(:empty)+.loose:not(:empty){margin-top:14px}.drawing svg{position:absolute;inset:0}
-.card{box-sizing:border-box;width:var(--card,168px);padding:8px 11px 11px;border:1.5px solid var(--rim);border-radius:8px;background:var(--fill);cursor:pointer}
-.card.loop{border-width:3px;border-style:dashed}.card.picked,.card:focus-visible{outline:2px solid var(--ink);outline-offset:0}
-.card header{display:flex;justify-content:space-between;margin-bottom:3px}.card header,.card small{font-size:12px;color:var(--muted)}.card small{display:block;margin-top:3px}
-.card a{margin:-8px -11px 0 0;padding:8px 10px 2px;text-decoration:none}.card a:hover{color:var(--ink)}
-.meter{display:flex;gap:2px;margin-top:8px}.meter i{flex:0 1 12px;height:4px;border-radius:1px;background:color-mix(in oklab,var(--mark) 65%,var(--fill))}.meter i.done{background:light-dark(var(--mark),oklch(from var(--mark) .78 c h))}
+.scroll{overflow-x:auto;padding:3px;margin:-3px}.drawing,.loose{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 32px}.drawing{position:relative}.drawing:not(:empty)+.loose:not(:empty){margin-top:14px}.wires{position:absolute;inset:0}
+.card{box-sizing:border-box;width:var(--card,168px);padding:6px 8px 8px;border:1.5px solid var(--mark);border-radius:8px;background:var(--fill);cursor:pointer}
+.card.loop{border:3px dashed var(--bad)}.card.picked,.card:focus-visible{outline:2px solid var(--ink);outline-offset:0}
+.card header{display:flex;align-items:center;gap:5px;margin-bottom:2px}.card header,.card small{font-size:12px;color:var(--muted)}.card small{display:block;margin-top:3px}
+.card a{display:flex;margin:-6px -8px -4px auto;padding:3px 3px 10px 12px}.card a:hover{color:var(--ink)}
+.meter{display:flex;gap:2px;margin-top:8px}.meter i{flex:0 1 12px;height:4px;border-radius:1px;background:color-mix(in srgb,var(--mark) 40%,transparent)}.meter i.full{background:var(--full)}
 #key .meter{display:inline-flex;margin:0 7px 0 0;vertical-align:3px}#key .meter i{width:12px}
-path{fill:none;stroke:var(--edge);stroke-width:1.25}marker path{fill:var(--edge);stroke:none}
+.icon{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.icon.check{color:var(--full)}.icon.barred{color:var(--alert)}#key .icon{margin-right:7px;vertical-align:-1.5px}
+.wires path{fill:none;stroke:var(--edge);stroke-width:1.25}marker path{fill:var(--edge);stroke:none}
 [data-feature],[data-from]{transition:opacity .12s}.tracing :is([data-feature],[data-from]):not(.lit){opacity:.18}
+/* When what is drawn changes, a card that stays only moves, and the lines fade out before the new ones fade in. */
+.card,#key,h2{view-transition-class:steady}.wires{view-transition-class:wires}
+@keyframes appear{from{opacity:0}}@keyframes vanish{to{opacity:0}}
+::view-transition-old(.steady){display:none}::view-transition-old(.steady):only-child{display:block;animation:vanish .1s both}
+::view-transition-new(.steady){animation:none}::view-transition-new(.steady):only-child{animation:appear .1s .15s both}
+::view-transition-group(.wires){animation:none}::view-transition-old(.wires){animation:vanish .08s both;width:auto;height:auto}::view-transition-new(.wires){animation:appear .1s .15s both}
 </style>
 <h1 id="title"></h1>
 <p id="at"></p>
 <p id="fresh" role="status">Checking GitHub for changes…</p>
 <p id="loops"></p>
+<p id="failed"></p>
 <div id="key"></div>
 <main id="graph"></main>
 <svg width="0" height="0"><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></svg>
 <script type="application/json" id="data">@DATA@</script>
 <script type="module">
-const {repo, at, features} = JSON.parse(document.getElementById('data').textContent);
+let {repo, at, features, done} = JSON.parse(document.getElementById('data').textContent);
 const $ = id => document.getElementById(id);
 const add = (parent, tag, props = {}) => parent.appendChild(Object.assign(document.createElement(tag), props));
 document.title = `${repo} feature graph`;
 $('title').textContent = document.title;
-$('at').textContent = `${features.length} open features. Click one to see everything it waits on and everything that waits on it, in every milestone. Links a longer path already implies are left out.`;
-const loops = features.filter(f => f.loop);
-if (loops.length) $('loops').textContent = `These block each other in a loop: ${loops.map(f => '#' + f.number).join(', ')}`;
-
-for (const [name, label, has] of [...['active', 'ready', 'design'].map(s => [s, s[0].toUpperCase() + s.slice(1), f => f.state === s]), ['blocked', 'Blocked', f => f.blocked]]) {
-  const count = features.filter(has).length;
-  if (!count) continue;
-  const item = add($('key'), 'span');
-  add(item, 'i', {className: name});
-  item.append(label);
-  add(item, 'b', {textContent: count});
-}
-
-const waiters = Map.groupBy(features.flatMap(f => f.by.map(b => [b, f.number])), ([b]) => b);
+// What is drawn: the open Features, and the done ones unless they are hidden. Each has its own links, since a done Feature can be what a longer path goes through.
+let showDone = localStorage.getItem('done') !== 'no', shown, blockers, waiters, drawings;
+const waitersBy = links => Map.groupBy([...shown.values()].flatMap(f => links(f).map(b => [b, f.number])), ([b]) => b);
 const reach = (start, next) => {
   const seen = new Set([start]);
   for (const n of seen) for (const m of next(n)) seen.add(m);
   return seen;
 };
 // Everything a Feature waits on and everything that waits on it, itself included in both.
-const upstream = number => reach(number, n => features.find(f => f.number === n).by);
-const downstream = number => reach(number, n => (waiters.get(n) ?? []).map(([, w]) => w));
+const upstream = number => reach(number, n => blockers(shown.get(n)));
+const downstream = (number, by = waiters) => reach(number, n => (by.get(n) ?? []).map(([, w]) => w));
 
 const addMeter = (parent, state, done, total) => {
   const meter = add(parent, 'span', {className: `meter ${state}`, role: 'img', ariaLabel: `${done} of ${total} tasks done`, title: `${done} of ${total} tasks done`});
-  for (let i = 0; i < total; i++) add(meter, 'i', {className: i < done ? 'done' : ''});
+  for (let i = 0; i < total; i++) add(meter, 'i', {className: i < done ? 'full' : ''});
 };
-const tasks = add($('key'), 'span');
-addMeter(tasks, 'ready', 1, 3);
-tasks.append('Tasks, done and left');
+const icons = {check: 'M2 6.5L4.8 9.3L10 3.2', barred: 'M11 6A5 5 0 1 1 1 6A5 5 0 1 1 11 6M2.5 2.5L9.5 9.5', out: 'M3 9L9 3M4 3H9V8'};
+const addIcon = (parent, name, label) => {
+  const icon = svg(parent, 'svg', {class: `icon ${name}`, viewBox: '0 0 12 12', ...label ? {role: 'img'} : {'aria-hidden': true}});
+  if (label) svg(icon, 'title', {}).textContent = label;
+  svg(icon, 'path', {d: icons[name]});
+};
+// The open Features in other milestones that block this one directly, even where a longer path implies it. A wire shows the ones in its own.
+const elsewhere = f => f.direct.map(n => shown.get(n)).filter(b => b.milestone?.number !== f.milestone?.number);
+const drawKey = () => {
+  const key = $('key');
+  key.replaceChildren();
+  const all = [...shown.values()];
+  for (const name of ['active', 'ready', 'design', 'done']) {
+    const count = all.filter(f => f.state === name).length;
+    if (!count) continue;
+    const item = add(key, 'span');
+    add(item, 'i', {className: name});
+    item.append(name[0].toUpperCase() + name.slice(1));
+    add(item, 'b', {textContent: count});
+  }
+  const barred = all.filter(f => f.milestone && elsewhere(f).length).length;
+  if (barred) {
+    const item = add(key, 'span');
+    addIcon(item, 'barred');
+    item.append('Blocked by another milestone');
+    add(item, 'b', {textContent: barred});
+  }
+  const tasks = add(key, 'span');
+  addMeter(tasks, 'ready', 1, 3);
+  tasks.append('Task progress');
+  if (!done.length) return;
+  const toggle = add(key, 'label');
+  add(toggle, 'input', {type: 'checkbox', id: 'done', checked: showDone, onchange: () => {
+    showDone = !showDone;
+    localStorage.setItem('done', showDone ? 'yes' : 'no');
+    change();
+  }});
+  toggle.append('Show done');
+  add(toggle, 'b', {textContent: done.length});
+};
 
 const section = (title, members) => {
   const s = add($('graph'), 'section'), h = add(s, 'h2', {textContent: title});
-  add(h, 'small', {textContent: members.length});
+  h.style.viewTransitionName = `section-${members[0].milestone?.number ?? 'backlog'}`;
+  const finished = members.filter(f => f.state === 'done').length;
+  add(h, 'small', {textContent: finished ? `${members.length - finished} open, ${finished} done` : members.length});
   return s;
 };
-const addCard = (parent, f) => {
-  const card = add(parent, 'div', {className: ['card', f.state, f.blocked && 'blocked', f.loop && 'loop'].filter(Boolean).join(' '), tabIndex: 0, role: 'button'});
+const addCard = (parent, f, openWaiters) => {
+  const card = add(parent, 'div', {className: ['card', f.state, f.loop && 'loop'].filter(Boolean).join(' '), tabIndex: 0, role: 'button'});
   card.dataset.feature = f.number;
+  card.style.viewTransitionName = `feature-${f.number}`;
   const header = add(card, 'header');
-  // Only where it helps to choose what to do next.
-  const waiting = f.blocked ? 0 : downstream(f.number).size - 1;
+  // The count only where it helps to choose what to do next.
+  const waiting = f.blocked || f.state === 'done' ? 0 : downstream(f.number, openWaiters).size - 1;
   add(header, 'span', {textContent: `#${f.number}${waiting ? ` · blocking ${waiting}` : ''}`});
-  add(header, 'a', {href: f.url, target: '_blank', rel: 'noopener', textContent: '↗', ariaLabel: `Open issue #${f.number}`});
+  // Not by color alone: the purple of `done` is close to the blue of `ready`.
+  if (f.state === 'done') addIcon(header, 'check', 'Done');
+  const others = elsewhere(f);
+  if (others.length) addIcon(header, 'barred', `Blocked by ${others.map(b => `#${b.number} in ${b.milestone?.title ?? 'the backlog'}`).join(', ')}`);
+  addIcon(add(header, 'a', {href: f.url, target: '_blank', rel: 'noopener', ariaLabel: `Open issue #${f.number}`}), 'out');
   add(card, 'div', {textContent: f.title});
   if (f.plannable) add(card, 'small', {textContent: 'Can be planned now'});
   if (f.other.length) add(card, 'small', {textContent: `After ${f.other.join(', ')}, not a Feature here`});
   if (f.total) addMeter(card, f.state, f.done, f.total);
 };
 
-// Each milestone is its own drawing: a blocker in another one shows when its Feature is clicked, not as a wire across the page.
-const milestones = [...Map.groupBy(features.filter(f => f.milestone), f => f.milestone.number)].sort(([a], [b]) => a - b);
-const drawings = milestones.map(([, members]) => {
-  const box = add(section(members[0].milestone.title, members), 'div', {className: 'scroll'});
-  const drawing = add(box, 'div', {className: 'drawing'}), loose = add(box, 'div', {className: 'loose'});
-  const linked = new Set(members.flatMap(f => f.by.filter(b => members.some(m => m.number === b)).flatMap(b => [b, f.number])));
-  for (const f of members) addCard(linked.has(f.number) ? drawing : loose, f);
-  return drawing;
-});
+const render = () => {
+  const picked = document.querySelector('.picked')?.dataset.feature;
+  shown = new Map([...features, ...showDone ? done : []].map(f => [f.number, f]));
+  blockers = showDone ? f => f.byAll : f => f.by;
+  waiters = waitersBy(blockers);
+  const openWaiters = waitersBy(f => f.by), all = [...shown.values()];
+  $('at').textContent = `${features.length} open features. Click one to see everything it waits on and everything that waits on it, in every milestone. Links a longer path already implies are left out.`;
+  const loops = features.filter(f => f.loop);
+  $('loops').textContent = loops.length ? `These block each other in a loop: ${loops.map(f => '#' + f.number).join(', ')}` : '';
+  const focused = document.activeElement?.id;
+  drawKey();
+  if (focused === 'done') $('done')?.focus();
+  $('graph').className = '';
+  $('graph').replaceChildren();
 
-const backlog = features.filter(f => !f.milestone);
-if (backlog.length) {
-  const list = add(section('Backlog', backlog), 'ul');
-  for (const f of backlog) {
-    const li = add(list, 'li');
-    li.dataset.feature = f.number;
-    add(li, 'a', {href: f.url, textContent: `#${f.number} ${f.title}`});
-    const waits = [...f.by.map(b => '#' + b), ...f.other];
-    if (waits.length) li.append(` (after ${waits.join(', ')})`);
+  // Each milestone is its own drawing: a blocker in another one shows when its Feature is clicked, not as a wire across the page.
+  const milestones = [...Map.groupBy(all.filter(f => f.milestone), f => f.milestone.number)].sort(([a], [b]) => a - b);
+  drawings = milestones.map(([, members]) => {
+    const box = add(section(members[0].milestone.title, members), 'div', {className: 'scroll'});
+    const drawing = add(box, 'div', {className: 'drawing'}), loose = add(box, 'div', {className: 'loose'});
+    const linked = new Set(members.flatMap(f => blockers(f).filter(b => members.some(m => m.number === b)).flatMap(b => [b, f.number])));
+    for (const f of members) addCard(linked.has(f.number) ? drawing : loose, f, openWaiters);
+    return drawing;
+  });
+
+  const backlog = all.filter(f => !f.milestone);
+  if (backlog.length) {
+    const list = add(section('Backlog', backlog), 'ul');
+    for (const f of backlog) {
+      const li = add(list, 'li');
+      li.dataset.feature = f.number;
+      add(li, 'a', {href: f.url, textContent: `#${f.number} ${f.title}`});
+      const waits = [...blockers(f).map(b => '#' + b), ...f.other];
+      if (f.state === 'done') li.append(' (done)');
+      else if (waits.length) li.append(` (after ${waits.join(', ')})`);
+    }
   }
-}
-if (!features.length) $('graph').textContent = 'No open Features.';
+  if (!all.length) $('graph').textContent = 'No open Features.';
+  if (picked && document.querySelector(`.card[data-feature="${picked}"]`)) trace(+picked);
+  redraw();
+};
 
 const clear = () => {
   $('graph').classList.remove('tracing');
@@ -127,7 +188,7 @@ const trace = number => {
   $('graph').classList.add('tracing');
 };
 document.addEventListener('click', event => {
-  if (event.target.closest('a')) return;
+  if (event.target.closest('a, #key')) return;
   const card = event.target.closest('.card');
   if (!card || card.classList.contains('picked')) clear(); else trace(+card.dataset.feature);
 });
@@ -136,22 +197,16 @@ document.addEventListener('keydown', event => {
   else if (event.key === 'Enter' && event.target.matches('.card')) trace(+event.target.dataset.feature);
 });
 
-// The page is as last read, so read GitHub again, and reload if that changed anything but the time.
+// The page is as last read, so read GitHub again, and draw it again if that changed anything but the time.
 const refresh = async () => {
   const response = await fetch('/fresh'), text = await response.text();
   if (!response.ok) throw new Error(text);
   const now = JSON.parse(new DOMParser().parseFromString(text, 'text/html').getElementById('data').textContent);
-  if (JSON.stringify(now.features) === JSON.stringify(features)) return $('fresh').textContent = `Up to date with GitHub, read ${now.at}.`;
-  sessionStorage.setItem('picked', document.querySelector('.picked')?.dataset.feature ?? '');
-  location.reload();
+  $('fresh').textContent = `Up to date with GitHub, read ${now.at}.`;
+  if (JSON.stringify([now.features, now.done]) === JSON.stringify([features, done])) return;
+  ({features, done} = now);
+  change();
 };
-const kept = sessionStorage.getItem('picked');
-sessionStorage.removeItem('picked');
-if (kept && document.querySelector(`.card[data-feature="${kept}"]`)) trace(+kept);
-refresh().catch(error => {
-  $('fresh').className = 'failed';
-  $('fresh').textContent = `This is from ${at}. It could not be read again: ${error.message}`;
-});
 
 const line = ([first, ...rest]) => rest.reduce((d, p, i) => {
   const next = rest[i + 1];
@@ -173,7 +228,7 @@ const measure = (elk, cards) => elk.layout({
   id: 'root',
   layoutOptions: {'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL', 'elk.separateConnectedComponents': false, 'elk.padding': '[top=0,left=0,bottom=0,right=0]', 'elk.spacing.nodeNode': 14, 'elk.layered.spacing.nodeNodeBetweenLayers': gap},
   children: [...cards].map(([number, card]) => ({id: `${number}`, width: card.offsetWidth, height: card.offsetHeight})),
-  edges: features.filter(f => cards.has(f.number)).flatMap(f => f.by.filter(b => cards.has(b)).map(b => ({id: `${b}-${f.number}`, sources: [`${b}`], targets: [`${f.number}`]}))),
+  edges: [...cards.keys()].map(n => shown.get(n)).flatMap(f => blockers(f).filter(b => cards.has(b)).map(b => ({id: `${b}-${f.number}`, sources: [`${b}`], targets: [`${f.number}`]}))),
 });
 const layOut = async (elk, drawing) => {
   const box = drawing.parentElement, room = box.clientWidth - 6;
@@ -185,35 +240,65 @@ const layOut = async (elk, drawing) => {
   }
   // Lay out the narrowest cards to count the columns, then share out the room that is left.
   setCard(minimum);
-  const narrow = await measure(elk, cards), columns = new Set(narrow.children.map(c => c.x)).size;
+  const narrow = await measure(elk, cards);
+  // The page may have been drawn again meanwhile, which lays out its own drawings.
+  if (!drawing.isConnected) return;
+  const columns = new Set(narrow.children.map(c => c.x)).size;
   setCard(minimum + (room - narrow.width) / columns);
   const {width, height, children, edges} = await measure(elk, cards);
+  if (!drawing.isConnected) return;
   for (const {id, x, y} of children) Object.assign(cards.get(+id).style, {position: 'absolute', left: `${x}px`, top: `${y}px`});
   Object.assign(drawing.style, {width: `${width}px`, height: `${height}px`});
-  drawing.querySelector('svg')?.remove();
-  const wires = svg(drawing, 'svg', {width, height});
+  drawing.querySelector('.wires')?.remove();
+  const wires = svg(drawing, 'svg', {class: 'wires', width, height});
+  wires.style.viewTransitionName = `wires-${drawings.indexOf(drawing)}`;
   drawing.prepend(wires);
   for (const {sources, targets, sections: [s]} of edges) svg(wires, 'path', {d: line([s.startPoint, ...s.bendPoints ?? [], s.endPoint]), 'marker-end': 'url(#arrow)', 'data-from': sources[0], 'data-to': targets[0]});
 };
-if (drawings.length) try {
-  await new Promise((resolve, reject) => add(document.head, 'script', {
-    src: 'https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js', crossOrigin: 'anonymous',
-    integrity: 'sha384-G7RH8ez7kpffN3O+tRxwnt/61VCdW5K2Ul6vdYDqeTaTn4qE2hfnIQhqVgjN6eXJ',
-    onload: resolve, onerror: () => reject(new Error('elkjs did not load from cdn.jsdelivr.net; check the network and reload')),
-  }));
-  const elk = new ELK();
-  const draw = async () => {
-    await Promise.all(drawings.map(drawing => layOut(elk, drawing)));
+let elk, drawn = Promise.resolve();
+const loadElk = () => new Promise((resolve, reject) => add(document.head, 'script', {
+  src: 'https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js', crossOrigin: 'anonymous',
+  integrity: 'sha384-G7RH8ez7kpffN3O+tRxwnt/61VCdW5K2Ul6vdYDqeTaTn4qE2hfnIQhqVgjN6eXJ',
+  onload: () => resolve(new ELK()), onerror: () => reject(new Error('elkjs did not load from cdn.jsdelivr.net; check the network and reload')),
+}));
+// One at a time, each over what is on the page by then.
+const redraw = () => {
+  drawn = drawn.then(async () => {
+    if (!drawings.length) return;
+    const engine = await (elk ??= loadElk());
+    await Promise.all(drawings.map(drawing => layOut(engine, drawing)));
     // The links are new, so light those of a Feature already clicked.
     const picked = document.querySelector('.picked');
     if (picked) trace(+picked.dataset.feature);
+    $('failed').textContent = '';
+  }).catch(error => { $('failed').textContent = `Cannot draw the links: ${error.message}`; });
+};
+
+// Draw it again, with each card moving from where it was to where it goes, and what is being read staying in view.
+const change = () => {
+  const update = async () => {
+    const top = $('key').getBoundingClientRect().bottom;
+    const anchor = scrollY && [...document.querySelectorAll('.card:not(.done)')].find(c => c.getBoundingClientRect().top >= top);
+    const before = anchor && anchor.getBoundingClientRect().top;
+    render();
+    await drawn;
+    const after = anchor && document.querySelector(`.card[data-feature="${anchor.dataset.feature}"]`);
+    if (after) scrollBy(0, after.getBoundingClientRect().top - before);
   };
-  let drawn = draw(), timer;
-  await drawn;
-  addEventListener('resize', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { drawn = drawn.then(draw); }, 150);
-  });
-} catch (error) { $('graph').prepend(Object.assign(document.createElement('p'), {textContent: `Cannot draw the links: ${error.message}`})); }
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return update();
+  // The browser skips the motion, not the update, when a second change comes first or this one takes long.
+  document.startViewTransition(update).ready.catch(() => {});
+};
+
+render();
+refresh().catch(error => {
+  $('fresh').className = 'failed';
+  $('fresh').textContent = `This is from ${at}. It could not be read again: ${error.message}`;
+});
+let timer;
+addEventListener('resize', () => {
+  clearTimeout(timer);
+  timer = setTimeout(redraw, 150);
+});
 </script>
 </html>

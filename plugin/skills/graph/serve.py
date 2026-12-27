@@ -2,7 +2,8 @@
 """Serve the feature graph of the repository this runs in, read again from GitHub on every load.
 
 `/` is the page as last read, so it comes at once. The page then asks for `/fresh`, which reads
-GitHub, and draws itself again if anything changed.
+GitHub, and draws itself again if anything changed. `/feature/NUMBER` is one Feature's description
+and Tasks, read from GitHub when the page opens them.
 """
 
 import argparse
@@ -32,14 +33,20 @@ def git_directory():
     return run.stdout.rstrip("\n")
 
 
+def run_script(name, argument, repository_directory):
+    """What a script beside this one prints, as bytes."""
+    script = Path(__file__).resolve().with_name(name)
+    run = subprocess.run([script, argument], cwd=repository_directory, capture_output=True)
+    if run.returncode != 0:
+        raise DrawError(run.stderr.decode().strip() or f"{name}: exit {run.returncode}")
+    return run.stdout
+
+
 def draw(repository_directory):
     """The page graph.sh makes now, as bytes."""
     with tempfile.TemporaryDirectory() as directory:
         page = Path(directory, "index.html")
-        script = Path(__file__).resolve().with_name("graph.sh")
-        run = subprocess.run([script, page], cwd=repository_directory, stderr=subprocess.PIPE, text=True)
-        if run.returncode != 0:
-            raise DrawError(run.stderr.strip() or f"graph.sh: exit {run.returncode}")
+        run_script("graph.sh", page, repository_directory)
         return page.read_bytes()
 
 
@@ -84,8 +91,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "text/html", page)
+        elif feature := re.fullmatch(r"/feature/([1-9][0-9]{0,8})", self.path):
+            try:
+                details = run_script("details.sh", feature[1], self.server.directory)
+            except DrawError as error:
+                self.answer(502, "text/plain", str(error).encode())
+            else:
+                self.answer(200, "application/json", details)
         else:
-            self.answer(404, "text/plain", b"only / and /fresh are here\n")
+            self.answer(404, "text/plain", b"only /, /fresh and /feature/NUMBER are here\n")
 
     def answer(self, status, kind, body):
         self.send_response(status)

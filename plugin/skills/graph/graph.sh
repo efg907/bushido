@@ -24,32 +24,20 @@ query='query($owner: String!, $name: String!, $endCursor: String) { repository(o
 pages=$(gh api graphql --paginate --slurp -f query="$query" -f owner="${repo%/*}" -f name="${repo#*/}") || die "cannot read the issues of $repo (the error is above)"
 
 # shellcheck disable=SC2016 # a jq program, not shell
-data=$(jq -ce --arg repo "$repo" --arg at "$(date '+%Y-%m-%d %H:%M')" '
+data=$(jq -ce -L "$(dirname "$0")" --arg repo "$repo" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 'include "links";
   [.[].data.repository.issues.nodes[] | select(.issueType.name == "Feature")] as $features
   | [$features[] | select(any(.labels, .blockedBy; .totalCount != (.nodes | length))) | "#\(.number)"] as $cut
   | if $cut != [] then error("more links or labels than this reads in one query: \($cut | join(", "))") else . end
   | ($features | map(select(.state == "OPEN"))) as $open
   | ($features | map(select(.stateReason == "COMPLETED"))) as $done
   | ($open | map(select(any(.labels.nodes[]; .name == "ready") and .subIssuesSummary.total > 0) | .number)) as $planned
-  # The links among some Features: `by` has the blockers of each one, and `above` every Feature that
-  # blocks it, directly or through others, each read once, so a loop ends.
-  | def links: map(.number) as $numbers
-      | (map({key: "\(.number)", value: [.blockedBy.nodes[] | select(.repository.nameWithOwner == $repo) | .number | select(IN($numbers[]))]}) | from_entries) as $by
-      | {by: $by, above: ($by | map_values({seen: [], next: .}
-          | until(.next == []; .seen += .next | .seen as $seen | .next = ([$by["\(.next[])"][]] | unique - $seen))
-          | .seen))};
-  # Leave out a blocker that another one waits on, unless they wait on each other.
-  def shortest($links; $n): def waits_on($m): IN($m; $links.above["\(.)"][]);
-    $links.by["\($n)"] as $direct
-    | [$direct[] as $b | $b | select(any($direct[]; waits_on($b) and (. as $d | $b | waits_on($d) | not)) | not)];
-  ($open | links) as $now | ($open + $done | links) as $all
+  | ($open | links($repo)) as $now | ($open + $done | links($repo)) as $all
   | def common: {number, title, url, milestone, done: .subIssuesSummary.completed, total: .subIssuesSummary.total, byAll: shortest($all; .number)};
   {repo: $repo, at: $at, features: ($open | sort_by(.number) | map(.number as $n | $now.above["\($n)"] as $above | common + {
     loop: IN($n; $above[]),
     by: shortest($now; $n),
     direct: $now.by["\($n)"],
-    other: [.blockedBy.nodes[] | select(.state == "OPEN" and (.repository.nameWithOwner != $repo or (.number | IN($open[].number) | not)))
-      | "\(.repository.nameWithOwner | if . == $repo then "" else . end)#\(.number)"],
+    other: others($repo; [$open[].number]),
     state: (if .subIssuesSummary.completed > 0 then "active" elif IN($n; $planned[]) then "ready" else "design" end),
     blocked: any(.blockedBy.nodes[]; .state == "OPEN")}
     # A design can be planned while it is blocked, once every open Feature it waits on is planned.

@@ -240,9 +240,13 @@ const layOut = async (elk, drawing) => {
   }
   // Lay out the narrowest cards to count the columns, then share out the room that is left.
   setCard(minimum);
-  const narrow = await measure(elk, cards), columns = new Set(narrow.children.map(c => c.x)).size;
+  const narrow = await measure(elk, cards);
+  // The page may have been drawn again meanwhile, which lays out its own drawings.
+  if (!drawing.isConnected) return;
+  const columns = new Set(narrow.children.map(c => c.x)).size;
   setCard(minimum + (room - narrow.width) / columns);
   const {width, height, children, edges} = await measure(elk, cards);
+  if (!drawing.isConnected) return;
   for (const {id, x, y} of children) Object.assign(cards.get(+id).style, {position: 'absolute', left: `${x}px`, top: `${y}px`});
   Object.assign(drawing.style, {width: `${width}px`, height: `${height}px`});
   drawing.querySelector('.wires')?.remove();
@@ -266,6 +270,7 @@ const redraw = () => {
     // The links are new, so light those of a Feature already clicked.
     const picked = document.querySelector('.picked');
     if (picked) trace(+picked.dataset.feature);
+    $('failed').textContent = '';
   }).catch(error => { $('failed').textContent = `Cannot draw the links: ${error.message}`; });
 };
 

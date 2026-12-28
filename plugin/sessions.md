@@ -4,17 +4,19 @@
 
 You coordinate; the sessions write the code. GitHub holds all the state, so running the skill again resumes where it stopped.
 
+The owner's command approves starting every issue in the run and archiving each session once it is dealt with, so never ask between issues. What this file takes to the owner still goes to them.
+
 ## Start every unblocked issue
-Start an issue in the run when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session or open pull request yet. For an open pull request whose session is gone, start a session that finishes it.
+Start an issue in the run when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session, card or open pull request yet. For an open pull request whose session is gone, start a session that finishes it.
 
 Never start `human` work. Once it is unblocked, tell the owner it is theirs to do and what waits on it.
 
-From the project, run `skills/task/sync.sh`, found beside this file, so that the new worktrees start from the current main branch and the main checkout keeps up. If it refuses, tell the owner why; the worktrees are still current unless it could not fetch. Then give each such issue its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app.
+From the project, run `skills/task/sync.sh`, found beside this file, so that the new worktrees start from the current main branch and the main checkout keeps up. If it refuses, tell the owner why; the worktrees are still current unless it could not fetch. Then give each such issue its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app. When the app or a permission check refuses a start, leave a card for that issue with `start_session` (initiation `own_initiative`), say so in one line, and do not try another way.
 
 The brief gives the issue's number and its Feature's, if it has one, says the owner approved merging this issue's pull request, and tells the session to follow `/bushido:task <issue>`. Add nothing the issues or that skill already say.
 
 ## Continue as they land
-When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
+When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. A session that ends its turn waiting for CI (continuous integration) reports again once it is done. Wait for that report and set no watcher: the app refuses a start on the turn a watcher wakes. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
 
 When a session is stuck, answer it if the issue or its Feature already does.
 
@@ -32,4 +34,4 @@ A session may raise a bug, a flaw or limit it left in its own work, or a problem
 
 Tell the owner what you recorded and where, and name each item you rejected and why. A limit the design accepts is rejected.
 
-Archive a session with `mcp__ccd_session_mgmt__archive_session` once its issue is done and everything it raised or its pull request lists is recorded or rejected, never before: its report exists nowhere else. When you resume, a finished session that is not archived still has a report to deal with.
+Archive a session with `mcp__ccd_session_mgmt__archive_session` once its issue is done and everything it raised or its pull request lists is recorded or rejected, never before: its report exists nowhere else. When the app or a permission check refuses an archive, say that the session can be archived, and go on. When you resume, check each finished session that is not archived for a report you have not dealt with.

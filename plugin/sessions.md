@@ -16,7 +16,7 @@ From the project, run `skills/task/sync.sh`, found beside this file, so that the
 The brief gives the issue's number and its Feature's, if it has one, says the owner approved merging this issue's pull request, and tells the session to follow `/bushido:task <issue>`. Add nothing the issues or that skill already say.
 
 ## Continue as they land
-When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. A session that ends its turn waiting for CI (continuous integration) reports again once it is done. Wait for that report and set no watcher: the app refuses a start on the turn a watcher wakes. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
+When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
 
 When a session is stuck, answer it if the issue or its Feature already does.
 

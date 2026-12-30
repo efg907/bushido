@@ -1,0 +1,10 @@
+{
+  "name": "bushido",
+  "description": "The personal layer: features planned as GitHub issues and built by parallel sessions into squash-merged pull requests.",
+  "author": {
+    "name": "Elliot Farmer Garcia"
+  },
+  "dependencies": [
+    "bushido-core"
+  ]
+}

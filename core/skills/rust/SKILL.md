@@ -1,9 +1,10 @@
 ---
 name: rust
 description: "How to write Rust that needs judgment: types, errors, ownership, concurrency, unsafe, modules and dependencies. Use when writing, changing or reviewing Rust code."
+user-invocable: false
 ---
 
-What a machine checks is in the project's lints, `clippy.toml` and hooks, and their failures say what to do. This covers the rest. A project's own `CONTRIBUTING.md` or `AGENTS.md` wins where it differs. Testing techniques are in `/bushido:test`.
+What a machine checks is in the project's lints, `clippy.toml` and hooks, and their failures say what to do. This covers the rest. A project's own `CONTRIBUTING.md` or `AGENTS.md` wins where it differs. Testing techniques are in `/bushido-core:test`.
 
 ## Types
 - **Make invalid states unrepresentable.** Two `bool`s that cannot both be true are an `enum`. An `Option` that is "always `Some` when X" belongs inside X's variant. A value with a rule (non-zero, in range, non-empty) is a newtype with a private field and one checked constructor: parse once at the boundary, and everything inside trusts the type. Two arguments of the same primitive type want newtypes, so they cannot be swapped.
@@ -34,4 +35,4 @@ Wrap each FFI resource in a small safe type whose constructor establishes the in
 - Third-party types stay out of public signatures unless they are the point (`std`, a channel's ends). Database, parser and FFI types are implementation details.
 
 ## Dependencies
-Add one only when code needs it, after asking whether it is maintained, whether something in the tree already does it, and whether `std` could. In a workspace its version goes in `[workspace.dependencies]`. Change the lockfile with `cargo update --precise <crate>@<version>`, so a pull request changes only what it says.
+Add one only when code needs it, after asking whether it is maintained, whether something in the tree already does it, and whether `std` could. In a workspace its version goes in `[workspace.dependencies]`. Change the lockfile with `cargo update --precise <crate>@<version>`, so a change touches only what it says.

@@ -3,4 +3,4 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-cat "$(dirname "$0")/../principles.md"
+cat "$(dirname "$0")/../rules.md"

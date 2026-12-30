@@ -1,27 +1,32 @@
 # bushido
 
-A personal Claude Code plugin: engineering principles, a `just`-based gate and a guard on the test oracle. Its only user is its owner, so nothing here is a public interface.
+Two Claude Code plugins. `core/` (`bushido-core`) holds engineering principles, a `just`-based gate and a guard on the test oracle. `personal/` (`bushido`) is the layer that plans and lands personal projects on GitHub. Their only user is its owner, so nothing here is a public interface.
 
 ## Commands
 - `just check`: the full gate. prek (whitespace, JSON/YAML/TOML, shellcheck, actionlint, zizmor), then `tests/hooks.sh`. Done means it passes.
 - `just fix <files>`: format and autofix the given files.
 - `just test`: the hook tests.
-- `just probe`: a live `claude -p` with the plugin loaded. It calls the model.
+- `just probe`: a live `claude -p` with both plugins loaded. It calls the model.
 - `just protect`: apply the GitHub ruleset and merge settings to this repository.
 
 ## Layout
-- `plugin/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share.
-- `plugin/principles.md`: injected at every session start, compaction included. It must stay under 10,000 characters.
-- `plugin/skills/init/github/`: the ruleset, `protect.sh`, the pull request title check and `committed.toml`, shared by this repository and every project `init` sets up. `tests/hooks.sh` checks that this repository's copies match.
-- `plugin/sessions.md`: how `execute` and `exterminate` start Sonnet sessions, follow them and record what they raise. Claude Code fills in `${CLAUDE_SKILL_DIR}` only in a `SKILL.md`, so this file names paths relative to itself.
-- `plugin/skills/`: `masterplan` (find missing Features, file them and new intentions as stubs, and plan every Feature, blockers first, one Opus session each), `plan` (design a feature once its blockers are planned, split it into tasks and label it `ready`), `execute` (build an approved, unblocked plan, one Sonnet session per Task), `exterminate` (fix the open Bugs, one Sonnet session each), `task` (take one task from its issue to a merged pull request), `graph` (draw the open Features and what blocks them), `test` (verification techniques), `rust` (writing Rust) and `init` (set up the contract in a project).
-- `plugin/skills/plan/check.sh`: checks a Feature and its predecessors on GitHub against the blocking rules in `principles.md`. `masterplan`, `plan` and `execute` all run it.
-- `plugin/skills/task/sync.sh`: fast-forwards the main checkout. `task`, `execute`, `exterminate`, `plan` and `masterplan` all run it.
-- `plugin/skills/graph/`: `graph.sh` reads the Features from GitHub and puts them in `page.html`, which draws them; `details.sh` reads one Feature's description and Tasks when the page opens them; `links.jq` works out the links for both; `serve.py` serves the page and redraws it on every load. `tests/hooks.sh` covers the scripts; the drawing, its reload and the details are checked by looking at them.
+- `core/` and `personal/` have the same shape: `rules.md`, `hooks/`, `skills/`. Promoting moves a thing to the same path in `core/`.
+- `core/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share. `personal/hooks/hooks.json` only prints that layer's rules.
+- `core/rules.md`, `personal/rules.md`: injected at every session start, compaction included. Each must stay under 10,000 characters. Claude Code promises no order between them, so neither refers to the other as above or below.
+- `core/skills/`: `design` (settle a design with the owner), `test` (verification techniques), `rust` (writing Rust), `init` (set up the contract in a project) and `promote` (move a lesson from a layer into the core). `promote/private.sh` refuses a branch that holds a private word.
+- `personal/skills/`: `bushido` (pick the skill), `masterplan`, `plan`, `execute`, `exterminate`, `build`, `graph`, `init` and `promote`. The README says what each does.
+- `personal/skills/init/github/`: the ruleset, `protect.sh`, the pull request title check and `committed.toml`, shared by this repository and every project `init` sets up. `tests/hooks.sh` checks that this repository's copies match.
+- `personal/sessions.md`: how `execute` and `exterminate` start Sonnet sessions, follow them and record what they raise. Claude Code fills in `${CLAUDE_SKILL_DIR}` only in a `SKILL.md`, so this file names paths relative to itself.
+- `personal/skills/plan/check.sh`: checks a Feature and its predecessors on GitHub against the blocking rules in `personal/rules.md`. `masterplan`, `plan` and `execute` all run it.
+- `personal/skills/build/sync.sh`: fast-forwards the main checkout. `build`, `execute`, `exterminate`, `plan` and `masterplan` all run it.
+- `personal/skills/graph/`: `graph.sh` reads the Features from GitHub and puts them in `page.html`, which draws them; `details.sh` reads one Feature's description and Tasks when the page opens them; `links.jq` works out the links for both; `serve.py` serves the page and redraws it on every load. `tests/hooks.sh` covers the scripts; the drawing, its reload and the details are checked by looking at them.
 - `tests/hooks.sh`: the behavior specification of the hooks and scripts. Treat it as the oracle.
 - `.claude-plugin/marketplace.json`: the local marketplace this machine installs from.
 
 ## Invariants
+- The owner types only `/bushido` and `/bushido:…`. Every core skill is `user-invocable: false`: Claude follows it, by itself or from a layer's skill. Enforced by `tests/hooks.sh`.
+- The core names no tracker, host or way to merge, and depends on no layer. Enforced by `tests/hooks.sh`.
+- This repository is public. Nothing that identifies another environment goes in it, commit messages and branch names included; `promote/private.sh` checks what is promoted.
 - Nothing here duplicates what Claude Code already does: permissions, sandbox, auto mode, `/code-review`, `/init`, reloading `CLAUDE.md` after compaction.
 - Every hook fails closed: bad input, a missing `jq` or `just`, a justfile that doesn't parse, or any unplanned failure exits 2 with the fix (`lib.sh`'s `die` and its `ERR` trap). Enforced by `tests/hooks.sh`.
 - `tests/hooks.sh` never touches the machine running it: every case gets a temporary HOME, git repository and git config, and it unsets the `GIT_DIR`-style variables a git hook exports, so its pre-push run cannot reach this repository. `tests/probe.sh` is the opt-in exception: it uses your `claude` login and calls the model.
@@ -33,4 +38,4 @@ A personal Claude Code plugin: engineering principles, a `just`-based gate and a
 
 ## Gotchas
 - `prek run --all-files` skips untracked files: `git add -N` a new file before `just check`.
-- The plugin loads from this directory, so an edit here reaches every session at its next start or on `/reload-plugins`.
+- The plugins load from this directory, so an edit here reaches every session at its next start or on `/reload-plugins`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Live probes against a real, authenticated `claude -p` with the plugin loaded from this tree and
+# Live probes against a real, authenticated `claude -p` with both plugins loaded from this tree and
 # no user settings. Opt-in: it calls the model.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -9,7 +9,7 @@ trap 'rm -rf "$T"' EXIT
 . "$(dirname "$0")/lib.sh"
 
 ask() { # ask DIR PROMPT: one non-interactive turn in DIR
-  (cd "$1" && claude -p "$2" --plugin-dir "$here/plugin" --setting-sources project \
+  (cd "$1" && claude -p "$2" --plugin-dir "$here/core" --plugin-dir "$here/personal" --setting-sources project \
     --permission-mode acceptEdits --allowedTools Bash </dev/null 2>&1)
 }
 project() { mkdir -p "$T/$1" && git -C "$T/$1" init -q && echo "$T/$1"; }
@@ -20,6 +20,9 @@ echo "--- the principles reach Claude"
 d=$(project principles)
 out=$(ask "$d" "Quote, verbatim, the precedence order your Bushido context states. Do not use any tools.")
 if grep -q "Correctness > Verifiability > Clarity > Simplicity > Performance" <<<"$out"; then pass "principles injected"; else fail "principles missing: $out"; fi
+
+out=$(ask "$d" "Quote, verbatim, what your Bushido context says blocks a Feature. Do not use any tools.")
+if grep -q "Only Features block Features" <<<"$out"; then pass "the personal layer's rules injected"; else fail "the personal layer's rules missing: $out"; fi
 
 echo "--- a failing just fix reaches Claude"
 d=$(project fix); tok="FIXFAIL-$RANDOM$RANDOM"

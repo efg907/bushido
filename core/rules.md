@@ -43,6 +43,7 @@ Tests are the specification and the oracle. `/bushido-core:test` picks the techn
 - When a decision is the owner's, find what it hinges on, then lead with a recommendation.
 - If the right tool is not installed, say so; never silently work around it.
 - Answer plainly and briefly, the decision or result first.
+- Write American English everywhere, in code, documents and replies: its spelling, its words and its phrasing.
 
 ## Documentation
 - Each fact has one home. A second copy drifts.

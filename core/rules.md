@@ -6,7 +6,7 @@ Judgment only: hooks, linters and CI enforce whatever a machine can check. Proje
 Correctness > Verifiability > Clarity > Simplicity > Performance. When two principles conflict, the higher one wins.
 
 ## Correctness
-- Make illegal states unrepresentable: encode invariants in types, not comments.
+- Make illegal states unrepresentable (MISU): encode invariants in types, not comments.
 - Parse, don't validate: convert untrusted input to trusted types once, at the boundary.
 - Fail loudly and early; never swallow an error. Every error names what failed, carries the context to diagnose it, and says how to fix it.
 - Anything persisted or published (a file format, schema, flag, config key) is a contract: version and migrate it, never change it silently.

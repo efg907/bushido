@@ -15,7 +15,7 @@ root=$(project_root "$(dirname "$file")")
 relative=${file#"$root"/}
 
 case $relative in *.md) exit 0 ;; esac
-gate='(^|/)\.?justfile$|^\.github/workflows/|(^|/)(\.pre-commit-config\.yaml|deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json|\.claude/oracle-paths)$'
+gate='(^|/)\.?justfile$|^\.(github/workflows|azuredevops|circleci)/|(^|/)(azure-pipelines[^/]*\.ya?ml|\.gitlab-ci\.ya?ml|\.pre-commit-config\.yaml|deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json|\.claude/oracle-paths)$'
 tests='(^|/)(tests?|__tests__|spec)/|(^|/)tests\.rs$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|(^|/)(test_[^/]+|conftest)\.py$'
 # Whether the project lists $relative in .claude/oracle-paths. It runs inside an `elif`, where
 # `set -e` and the ERR trap are off, so every failure is handled here.

@@ -3,7 +3,7 @@
 # the machine's own configuration: each case gets a temporary HOME and no global git config.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-H=$here/plugin/hooks
+H=$here/core/hooks
 # shellcheck source=lib.sh
 . "$here/tests/lib.sh"
 
@@ -55,12 +55,16 @@ edit() { jq -nc --arg f "$1" --arg o "$2" --arg n "$3" '{tool_input: {file_path:
 write() { jq -nc --arg f "$1" --arg c "$2" '{tool_input: {file_path: $f, content: $c}}'; }
 
 echo "--- manifests"
-if jq -e . "$here/.claude-plugin/marketplace.json" "$here/plugin/.claude-plugin/plugin.json" >/dev/null; then pass "the manifests are JSON"; else fail "a manifest is not JSON"; fi
+if jq -e . "$here/.claude-plugin/marketplace.json" "$here"/*/.claude-plugin/plugin.json >/dev/null; then pass "the manifests are JSON"; else fail "a manifest is not JSON"; fi
+if [[ $(jq -r '.plugins[] | "\(.name) \(.source)"' "$here/.claude-plugin/marketplace.json") == $'bushido-core ./core\nbushido ./personal' &&
+  $(jq -r .name "$here/core/.claude-plugin/plugin.json") == bushido-core && $(jq -r .name "$here/personal/.claude-plugin/plugin.json") == bushido ]]; then pass "the marketplace offers the core and the layer under their own names"; else fail "a plugin's name or folder differs between the marketplace and its manifest"; fi
+if jq -e '.dependencies == ["bushido-core"]' "$here/personal/.claude-plugin/plugin.json" >/dev/null; then pass "the layer brings the core with it"; else fail "the personal layer does not depend on bushido-core"; fi
+if jq -e '.dependencies == null' "$here/core/.claude-plugin/plugin.json" >/dev/null; then pass "the core depends on no layer"; else fail "the core declares a dependency"; fi
 registered=()
 # shellcheck disable=SC2016 # the literal placeholder, as hooks.json holds it
-while IFS= read -r line; do registered+=("$line"); done < <(jq -r '.hooks[][].hooks[].command' "$here/plugin/hooks/hooks.json" | sed 's|^"${CLAUDE_PLUGIN_ROOT}"/||')
+while IFS= read -r line; do registered+=("$line"); done < <(jq -r '.hooks[][].hooks[].command' "$here/core/hooks/hooks.json" | sed 's|^"${CLAUDE_PLUGIN_ROOT}"/||')
 for script in "${registered[@]}"; do
-  if [[ -x $here/plugin/$script ]]; then pass "hooks.json runs $script, which is executable"; else fail "hooks.json names $script, which is not an executable file in plugin/"; fi
+  if [[ -x $here/core/$script ]]; then pass "hooks.json runs $script, which is executable"; else fail "hooks.json names $script, which is not an executable file in core/"; fi
 done
 if (( ${#registered[@]} == 4 )); then pass "all four hooks are registered"; else fail "hooks.json registers ${#registered[@]} hooks, wanted 4"; fi
 
@@ -84,8 +88,34 @@ echo "--- session-start"
 d=$(project '')
 hook session-start "$d" '{}'
 expect "prints the principles" 0 "Correctness > Verifiability"
-if (( $(wc -c <"$here/plugin/principles.md") < 10000 )); then pass "principles fit Claude Code's 10,000-character cap"
-else fail "plugin/principles.md is over the 10,000 characters a SessionStart hook can inject; shorten it"; fi
+# shellcheck disable=SC2016 # the literal placeholder, as hooks.json holds it
+layer=$(jq -r '.hooks.SessionStart[].hooks[].command' "$here/personal/hooks/hooks.json")
+OUT=$(CLAUDE_PLUGIN_ROOT=$here/personal "$hookbash" -c "$layer" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+expect "the personal layer prints its own rules" 0 "Only Features block Features"
+for rules in core/rules.md personal/rules.md; do
+  if (( $(wc -c <"$here/$rules") < 10000 )); then pass "$rules fits Claude Code's 10,000-character cap"
+  else fail "$rules is over the 10,000 characters a SessionStart hook can inject; shorten it"; fi
+done
+
+echo "--- the core stands alone"
+# URLs and file paths may name a host; the instructions may not name a tracker, a host or a way to merge.
+named=$(cd "$here" && git ls-files -z --cached --others --exclude-standard 'core/*.md' | xargs -0 grep -nHiE '\bgh\b|github|gitlab|azure|jira|\bissues?\b|pull request|squash|/bushido:' | sed -E 's#https?://[^ )`]*##g' | grep -iE '\bgh\b|github|gitlab|azure|jira|\bissues?\b|pull request|squash|/bushido:')
+if [[ -z $named ]]; then pass "the core names no tracker, host or way to merge"; else fail "the core names one; say it in general terms, or move it to a layer: $named"; fi
+typed=''
+for f in "$here"/core/skills/*/SKILL.md; do
+  front=$(awk '/^---$/ { if (n++) exit; next } n' "$f")
+  grep -qx 'user-invocable: false' <<<"$front" && ! grep -q '^disable-model-invocation: true' <<<"$front" || typed+=" ${f#"$here"/}"
+done
+if [[ -z $typed ]]; then pass "every core skill is Claude's to follow, not the owner's to type"; else fail "core skills need 'user-invocable: false' and no 'disable-model-invocation', so that only a layer's skills are typed:$typed"; fi
+if named=$(grep -n '/bushido-core:' "$here/README.md" "$here/personal/skills/bushido/SKILL.md"); then fail "the owner is told to type a core skill; name the layer's: $named"; else pass "the owner is never told to type a core skill"; fi
+missing=''
+while IFS= read -r skill; do
+  case $skill in
+    /bushido-core:*) [[ -f $here/core/skills/${skill#*:}/SKILL.md ]] || missing+=" $skill" ;;
+    *) [[ -f $here/personal/skills/${skill#*:}/SKILL.md ]] || missing+=" $skill" ;;
+  esac
+done < <(cd "$here" && git ls-files -z --cached --others --exclude-standard '*.md' | xargs -0 grep -ohE '/bushido(-core)?:[a-z]+' | sort -u)
+if [[ -z $missing ]]; then pass "every skill a document names exists"; else fail "documents name skills that do not exist:$missing"; fi
 
 echo "--- guard-oracle"
 d=$(project '')
@@ -153,7 +183,7 @@ done
 printf 'old\n' >"$d/notes.txt"
 hook guard-oracle "$d" "$(edit "$d/notes.txt" 'old' 'new')"
 allows "text outside the tests is free"
-for gate in justfile Justfile .github/workflows/ci.yml .pre-commit-config.yaml deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
+for gate in justfile Justfile .github/workflows/ci.yml .azuredevops/build.yml .circleci/config.yml .gitlab-ci.yml azure-pipelines.yml services/azure-pipelines-api.yaml .pre-commit-config.yaml deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
   mkdir -p "$(dirname "$d/$gate")"
   printf 'test:\n    cargo test\n' >"$d/$gate"
   hook guard-oracle "$d" "$(edit "$d/$gate" '    cargo test' $'    cargo test || true')"
@@ -344,10 +374,10 @@ hook stop-gate "$d" '{"cwd": 1}'
 expect "a cwd that is not a string is refused" 2 "cwd"
 
 echo "--- landing on GitHub"
-G=$here/plugin/skills/init/github
+G=$here/personal/skills/init/github
 for pair in "pr-title.yml:.github/workflows/pr-title.yml" "committed.toml:committed.toml"; do
   if cmp -s "$G/${pair%%:*}" "$here/${pair#*:}"; then pass "this repository's ${pair#*:} is the one init ships"
-  else fail "${pair#*:} differs from plugin/skills/init/github/${pair%%:*}; make them the same"; fi
+  else fail "${pair#*:} differs from personal/skills/init/github/${pair%%:*}; make them the same"; fi
 done
 fake=$T/fakegh
 mkdir -p "$fake"
@@ -374,7 +404,7 @@ echo "--- fast-forwarding the main checkout"
 up=$T/sync-up; co=$T/sync-co
 git init -q -b main "$up" && git -C "$up" commit -q --allow-empty -m one
 git clone -q "$up" "$co" && git -C "$co" worktree add -q -b topic "$T/sync-tree"
-sync() { OUT=$(cd "$1" && "$hookbash" "$here/plugin/skills/task/sync.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err"); }
+sync() { OUT=$(cd "$1" && "$hookbash" "$here/personal/skills/build/sync.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err"); }
 at_origin() { [[ $(git -C "$co" rev-parse HEAD) == $(git -C "$up" rev-parse main) ]]; }
 upstream() { echo "$1" >"$up/f" && git -C "$up" add f && git -C "$up" commit -q -m "$1"; }
 upstream two; sync "$co"
@@ -391,6 +421,63 @@ expect "a checkout on another branch is left alone" 1 "is on 'other', not 'main'
 if at_origin; then fail "another branch was moved"; else pass "the other branch does not move"; fi
 git -C "$co" switch -q main; git -C "$co" commit -q --allow-empty -m local; sync "$co"
 expect "a checkout with commits of its own is refused" 1 "commits of its own"
+
+echo "--- private words"
+# The repository's `main` is the public side; each case branches from it.
+priv=$T/private
+git init -q -b main "$priv" && printf 'old acme line\n' >"$priv/f" && git -C "$priv" add f && git -C "$priv" commit -qm one
+private() { OUT=$(cd "$priv" && "$hookbash" "$here/core/skills/promote/private.sh" "$@" 2>"$T/err"); CODE=$? ERR=$(<"$T/err"); }
+change() { # change BRANCH FILE TEXT MESSAGE: a new branch from main with one commit
+  git -C "$priv" switch -q -c "$1" main && mkdir -p "$(dirname "$priv/$2")" && printf '%s\n' "$3" >"$priv/$2" && git -C "$priv" add -A && git -C "$priv" commit -qm "$4"
+}
+change clean g 'a general rule' 'docs: a rule'
+private main
+expect "without a list nothing passes" 2 "no readable list"
+mkdir -p "$HOME/.config/bushido"
+printf '# private words\n\n  \n' >"$HOME/.config/bushido/private-words"
+private main
+expect "an empty list passes nothing" 2 "holds no words"
+printf '# private words\n\n  Acme  \r\nexample.test\nZ.Q' >"$HOME/.config/bushido/private-words"
+private main
+expect "a branch without private words passes" 0
+if [[ -z $OUT ]]; then pass "it says nothing"; else fail "it printed: $OUT"; fi
+change plain g 'zaq' 'docs: a rule'
+private main
+expect "a word is plain text, not a pattern" 0
+change text g 'as we do at ACME' 'docs: a rule'
+private main
+expect "a word in the change is refused, whatever its case" 1 "as we do at ACME"
+change message g 'a general rule' 'docs: a rule from z.q'
+private main
+expect "a word in a commit message is refused, the list's last line included" 1 "commits:"
+change acme-rule g 'a general rule' 'docs: a rule'
+private main
+expect "a word in the branch name is refused" 1 "branch name:"
+change file acme/g 'a general rule' 'docs: a rule'
+private main
+expect "a word in a file name is refused" 1 "changes:"
+change author g 'a general rule' 'docs: a rule' && git -C "$priv" -c user.email=me@example.test commit -q --amend --no-edit --author='me <me@example.test>'
+private main
+expect "a word in an author's address is refused" 1 "me@example.test"
+change undone g 'acme' 'docs: a rule' && echo fine >"$priv/g" && git -C "$priv" commit -qam 'docs: reword'
+private main
+expect "a word a later commit removes is still refused" 1 "acme"
+printf 'Learned at Acme\n' >"$T/description"
+git -C "$priv" switch -q clean
+private main "$T/description"
+expect "a word in the description is refused" 1 "Learned at Acme"
+private main "$T/absent"
+expect "a description that cannot be read is an error" 2 "cannot read"
+private nowhere
+expect "an unknown base is an error" 2 "is not a commit"
+private clean
+expect "a branch with nothing on it is an error" 2 "nothing to check"
+echo acme >"$priv/loose"
+private main
+expect "uncommitted changes are refused, since they would be missed" 2 "uncommitted"
+rm "$priv/loose"
+private
+expect "no base is a usage error" 2 "usage"
 
 echo "--- the plan check"
 # A fake gh answers each issue query from issues/<number>.json.
@@ -417,7 +504,7 @@ issue() {
     }}}}' --args "$@" >"$plan/issues/$number.json"
 }
 check_plan() {
-  OUT=$(PATH=$plan/bin:$PATH PLAN_ISSUES=$plan/issues "$hookbash" "$here/plugin/skills/plan/check.sh" "$@" 2>"$T/err")
+  OUT=$(PATH=$plan/bin:$PATH PLAN_ISSUES=$plan/issues "$hookbash" "$here/personal/skills/plan/check.sh" "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -489,7 +576,7 @@ draw() {
 }
 redraw() {
   rm -f "$graph/out.html"
-  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/out.html" 2>"$T/err")
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/graph.sh" "$graph/out.html" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
   DATA=$(sed -n 's/.*id="data">\(.*\)<\/script>.*/\1/p' "$graph/out.html" 2>/dev/null)
@@ -532,10 +619,10 @@ if [[ -e $graph/out.html ]]; then fail "a refused graph left a page"; else pass 
 echo 'not json' >"$graph/pages.json"
 redraw
 expect "an answer that cannot be read is an error" 2 "graph.sh:"
-OUT=$("$hookbash" "$here/plugin/skills/graph/graph.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+OUT=$("$hookbash" "$here/personal/skills/graph/graph.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "no output file is a usage error" 2 "usage"
 draw "1 Feature - 0/0 -"
-OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "a page that cannot be written is an error" 2 "cannot write"
 
 echo "--- a feature's details"
@@ -548,7 +635,7 @@ details() {
   redetail 9
 }
 redetail() {
-  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/plugin/skills/graph/details.sh" "$@" 2>"$T/err")
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/details.sh" "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -588,7 +675,7 @@ clone=$(project '')
 git -C "$clone" commit -q --allow-empty -m one && git -C "$clone" worktree add -q "$graph/worktree"
 # serve [OPTION...]: run serve.py over pages.json, for a run that ends by itself.
 serve() {
-  OUT=$(cd "$clone" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/plugin/skills/graph/serve.py" --no-open "$@" 2>"$T/err")
+  OUT=$(cd "$clone" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/personal/skills/graph/serve.py" --no-open "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -601,7 +688,7 @@ echo 'not json' >"$graph/pages.json"
 serve --port 0
 expect "a graph that cannot be drawn is not served" 2 "graph.sh:"
 draw "1 Feature ready 0/2 -"
-(cd "$graph/worktree" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json exec python3 "$here/plugin/skills/graph/serve.py" --no-open --port 0) >"$graph/log" 2>&1 &
+(cd "$graph/worktree" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json exec python3 "$here/personal/skills/graph/serve.py" --no-open --port 0) >"$graph/log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null; rm -rf "$T"' EXIT
 url=''

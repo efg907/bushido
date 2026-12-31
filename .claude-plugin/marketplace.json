@@ -5,10 +5,15 @@
   },
   "plugins": [
     {
+      "name": "bushido-core",
+      "source": "./core",
+      "description": "The core every layer builds on: engineering principles, a just-based gate and a test-oracle guard."
+    },
+    {
       "name": "bushido",
-      "source": "./plugin",
-      "description": "Engineering principles, a just-based gate and a test-oracle guard for Claude Code."
+      "source": "./personal",
+      "description": "The personal layer: plan on GitHub, build in parallel sessions, land by squash merge."
     }
   ],
-  "description": "A personal marketplace holding one plugin, bushido."
+  "description": "A personal marketplace: the bushido core, and the layer for personal projects on GitHub."
 }

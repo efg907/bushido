@@ -7,22 +7,17 @@ model: opus
 
 Plan: $ARGUMENTS
 
-Plan the feature, not the code. A decision belongs here only if another task depends on it. Leave the rest to the implementer, who has the repository, the Task and its Feature issue.
-
 ## 1. Check that what blocks it is planned
 If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`. Plan nothing unless it passes and lists every Feature before the target as ready. Otherwise show the owner what it printed and what comes first: how to fix each broken rule, or else `/bushido:plan` for the first Feature listed as not ready.
 
 Those Features are planned but not built, so read the design and the open Tasks of each: the target builds on the contracts they promise, not only on the code as it is. Name in the target's design each contract it relies on and the Feature that provides it, since `/bushido:execute` checks them against what was built.
 
 ## 2. Design the feature
-- Run `${CLAUDE_SKILL_DIR}/../task/sync.sh` so that you read current code, or read `origin/main` if it refuses, and tell the owner why. Read the project's instructions, its architecture and the code around the feature.
-- Settle the scope, what is out of scope, where the feature fits in the project, and the contracts between its parts. Record the alternatives that lost.
+- Run `${CLAUDE_SKILL_DIR}/../build/sync.sh` so that you read current code, or read `origin/main` if it refuses, and tell the owner why.
+- Follow `/bushido-core:design`, which settles the scope, the contracts and the alternatives with the owner.
 - Draw the boundary so that the feature works once its predecessors have landed, needing nothing from a later one. When it needs only part of another Feature, split that part into a Feature of its own.
-- Probe an assumption only if being wrong would change the design or the split.
-- Bring the owner tradeoffs, not homework. Research every open point until you know what it hinges on. Where one answer is clearly right, take it, and tell the owner what you settled and why. Where the options trade one good for another, or the project's instructions reserve the decision for the owner, recommend one and ask.
-- Ask in rounds. A round numbers every question that does not hinge on another open one, each with what it trades and your recommendation, worded so that "yes" accepts it. The answers open the next round.
 
-The design is settled when no decision is left open or silently assumed, and the owner confirms it. Split only then.
+Split only once the owner confirms the design.
 
 ### When the design turns up a blocker
 The target may prove to need a Feature that does not block it yet, whether filed or not. Stop designing the target and plan that one first, since the target builds on its contracts:

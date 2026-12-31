@@ -14,6 +14,7 @@ Correctness > Verifiability > Clarity > Simplicity > Performance. When two princ
 
 ## Verifiability
 - Verify, don't recall. Before calling a third-party API or naming a version, read the docs or source for the version in use. Where behavior matters, probe it and record the result.
+- Evidence counts only if it was gathered after the last change.
 - Check the live state of anything that can change without you (a review, a build, a deployment, a tracked item) before reporting it.
 - A failing check means the code changes, not the check. Suppressing, skipping or bypassing one (lint level, `allow`, `--no-verify`, an excluded path) needs the owner's yes, a stated reason and the narrowest scope.
 
@@ -37,6 +38,7 @@ Tests are the specification and the oracle. `/bushido-core:test` picks the techn
 
 ## Process
 - Follow the plan: build what the item and its design specify. Add no feature, abstraction or dependency they do not ask for.
+- Reviews are bounded: once most of a round's findings are in the previous round's fixes, stop reviewing and run one end-to-end test aimed at what the change does.
 - When the code proves the plan wrong, stop and raise it.
 - Sessions end without warning: before you stop, record what is done and what is left where the next session will look.
 - Confirm with the owner before anything that cannot be undone, however clear the plan looks. Ask first, too, before adding a dependency the plan does not name, copying or translating code from another project, or rewriting published history.

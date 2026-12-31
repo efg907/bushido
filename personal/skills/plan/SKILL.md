@@ -28,7 +28,7 @@ The target may prove to need a Feature that does not block it yet, whether filed
 ## 3. Split it into Tasks
 Each Task is a vertical slice: a thin, complete path through every layer it needs, never one layer alone, so it can be seen working when it lands. It fits one fresh session and one reviewable pull request, and leaves the main branch working. Refactoring that makes the rest easy comes first, as its own Task. Block a Task on every sibling it builds on or would collide with: unblocked Tasks run in parallel. A Task that needs work from several Features belongs in the latest of them. Together they deliver the whole scope and nothing more.
 
-A change too wide for one slice, such as renaming something the whole codebase uses, goes expand, migrate, contract: add the new form beside the old, move the callers over in batches, then remove the old form. Each step is a Task blocked by the one before, and the batches can run in parallel.
+A change the design takes in steps (expand, migrate, contract), or one too wide for one slice, has a Task for each step, blocked by the one before. The callers can move over in batches that run in parallel.
 
 ```markdown
 ## Outcome

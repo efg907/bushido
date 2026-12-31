@@ -20,6 +20,7 @@ Design the feature, not the code. A decision belongs here only if another piece 
 The design is settled when no decision is left open or silently assumed, and the owner confirms it.
 
 ## What it must say
+
 Every design answers these four, with "none" written out where that is the answer. A piece it is split into is ready to build only when all four are settled for it.
 
 - **Undecided:** each decision still open, and who makes it.

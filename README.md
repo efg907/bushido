@@ -175,6 +175,7 @@ Each project keeps its own address, and every load of the page reads GitHub agai
 A project without a justfile gets no gate. A project with one on a machine without `just` is refused with the fix. So is a justfile that doesn't parse, a machine without `jq` or Python, and any failure a hook did not plan for.
 
 Known gaps, accepted:
+
 - `guard-oracle` is a speed bump, not a boundary: a Bash `sed` or `cat >` gets past it, and a new file is free, even a `prek.toml` that replaces the gate. It compares trimmed lines, so dedenting a Python assertion out of its test is free. An edit that cuts through the middle of `#[cfg(test)]` is not seen. Fixtures outside the test directories above, such as Go's `testdata/`, are guarded only when `.claude/oracle-paths` lists them.
 - Only `/bushido:build` runs a project's `setup-worktree` recipe, so a worktree made for anything else starts without it.
 - `stop-gate` hashes the files git would track, so a change only to a gitignored file that `just check` reads (`.env`, generated config) does not re-run it.

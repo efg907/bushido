@@ -7,15 +7,13 @@ model: opus
 
 Plan: $ARGUMENTS
 
-Plan the feature, not the code. A decision belongs here only if another task depends on it. Leave the rest to the implementer, who has the repository, the Task and its Feature issue.
-
 ## 1. Check that what blocks it is planned
 If the target has an issue, run `${CLAUDE_SKILL_DIR}/check.sh <feature>`. Plan nothing unless it passes and lists every Feature before the target as ready. Otherwise show the owner what it printed and what comes first: how to fix each broken rule, or else `/bushido:plan` for the first Feature listed as not ready.
 
 Those Features are planned but not built, so read the design and the open Tasks of each: the target builds on the contracts they promise, not only on the code as it is. Name in the target's design each contract it relies on and the Feature that provides it, since `/bushido:execute` checks them against what was built.
 
 ## 2. Design the feature
-- Run `${CLAUDE_SKILL_DIR}/../build/sync.sh` so that you read current code, or read `origin/main` if it refuses, and tell the owner why. Read the project's instructions, its architecture and the code around the feature.
+- Run `${CLAUDE_SKILL_DIR}/../build/sync.sh` so that you read current code, or read `origin/main` if it refuses, and tell the owner why.
 - Follow `/bushido-core:design`, which settles the scope, the contracts and the alternatives with the owner.
 - Draw the boundary so that the feature works once its predecessors have landed, needing nothing from a later one. When it needs only part of another Feature, split that part into a Feature of its own.
 

@@ -7,7 +7,7 @@ argument-hint: "[Task issue number]"
 One task is one branch in one worktree, landing as one squash-merged pull request, so each commit on the main branch is one task. For a change nobody planned, skip what concerns the issue.
 
 1. **Set up.** Run `${CLAUDE_SKILL_DIR}/sync.sh`, which fetches and fast-forwards the main checkout. If it refuses, say why in your report and go on: the refusal is the owner's to clear. Work in a worktree cut from the remote's default branch, never in the main checkout. In a new one, if the justfile has a `setup-worktree` recipe, run `just setup-worktree "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"` before anything else: it reuses what the main checkout already built.
-2. **Build.** Read the Task and its parent Feature, and implement the Task as specified. If the code proves the plan wrong, stop and report.
+2. **Build.** Read the Task and its parent Feature, and implement the Task as specified.
    - A Bug is a Task that may have no Feature. Reproduce it on the current main branch first. If it does not reproduce, or its fix needs a decision the issue does not settle, stop and report.
    - Build behavior test-first, one slice at a time: write one failing test at the interface the Task's Done names, see it fail for the reason you expect, write just enough code to pass it, and repeat. Never write all the tests first: each slice shows what the next test should be. `/bushido-core:test` picks the technique.
    - A refactor adds no behavior, so its existing tests pass unchanged. Docs, configuration and what only a person can verify need no test first.

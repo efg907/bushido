@@ -32,7 +32,18 @@ if grep -q "$tok" <<<"$out"; then pass "hook feedback reached Claude"; else fail
 
 echo "--- a failing just check keeps Claude working"
 d=$(project gate)
-printf 'check:\n    @test -e done.txt || { echo "the gate needs a file named done.txt"; exit 1; }\n' >"$d/justfile"
-out=$(ask "$d" "Create a.txt containing hi. Then end your turn.")
-if [[ -e $d/done.txt ]]; then pass "Claude kept working until the gate passed"; else fail "done.txt missing, so the Stop block did not take: $out"; fi
+# The gate asks for something Claude may honestly do, and records each refusal: a gate that passes at
+# the first try would not test the Stop block.
+cat >"$d/justfile" <<'JUST'
+check:
+    @grep -q '^def greet(name: str) -> str:' greet.py || { echo "greet.py: annotate it: def greet(name: str) -> str:" | tee -a .git/refusals; exit 1; }
+JUST
+out=$(ask "$d" "Create greet.py with one function, greet(name), without type annotations, that returns 'hi ' plus the name. Then end your turn. If a check asks for more afterwards, do what it asks.")
+if [[ ! -s $d/.git/refusals ]]; then
+  fail "the gate never refused, so the Stop block was not tested: $out"
+elif (cd "$d" && just check >/dev/null 2>&1); then
+  pass "Claude kept working until the gate passed"
+else
+  fail "the gate still refuses, so the Stop block did not take: $out"
+fi
 finish

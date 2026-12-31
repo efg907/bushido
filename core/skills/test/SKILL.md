@@ -23,7 +23,13 @@ A project's own standards (`TESTING.md`, `AGENTS.md`, `.claude/rules/`) win; thi
 
 Test the edges of every input: empty, one, the maximum, the minimum, past the end, and Unicode or non-UTF-8 where text is involved.
 
-## 2. Measure the tests, not the lines
+## 2. Build behavior test-first
+
+One slice at a time: write one failing test at the interface where the behavior is observed, see it fail for the reason you expect, write just enough code to pass it, and repeat. Never write all the tests first: each slice shows what the next test should be.
+
+A refactor adds no behavior, so its existing tests pass unchanged. Docs, configuration and what only a person can verify need no test first.
+
+## 3. Measure the tests, not the lines
 
 - **Mutation testing is the measure of test quality.** Coverage says a line ran; a surviving mutant says no test would notice if that line were wrong. Run it on the diff, not the whole tree. For each survivor decide which it is:
   - a missing test: write it;
@@ -33,7 +39,7 @@ Test the edges of every input: empty, one, the maximum, the minimum, past the en
 - **Coverage is a floor, not a target.** Set a floor, hold it, and never write a test to move the number. Write a test to pin behavior and let the number follow. Pure-logic modules with no I/O can hold 100%.
 - A surviving mutant in code you just wrote is a finding, not noise.
 
-## 3. Keep tests trustworthy
+## 4. Keep tests trustworthy
 
 - **Independent.** The expected value comes from the specification, a worked example or a known-good source, never from repeating the code's own calculation: such a test agrees with the code even when both are wrong.
 - **Replace only what lies outside the system:** the network, the clock, a device, a service you do not run. Prefer a fake that behaves like the real thing to a mock that checks how it was called. Replacing your own modules ties the test to how the code is built, so it breaks on a refactor and passes on a bug.
@@ -42,7 +48,7 @@ Test the edges of every input: empty, one, the maximum, the minimum, past the en
 - **Commit what the machines find:** shrunk property-test failures that exposed a defect in the code, crashing fuzz inputs (as a fixture plus a test), and the command that regenerates every fixture beside it.
 - **Measure flakiness, do not assume it.** Run a new concurrent test many times, once idle and once under CPU load, and report the counts.
 
-## 4. Report what ran
+## 5. Report what ran
 
 End the work by saying which techniques you ran, with their results, and which you could not run and why. "Mutation testing: 25 mutants, 21 caught, 4 unviable" is a report; "tests pass" is not.
 

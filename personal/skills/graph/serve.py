@@ -45,7 +45,7 @@ def already_served(url):
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
             return repository(response.read())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -61,24 +61,26 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        server = self.server
+        assert isinstance(server, Server)
         # Without this, a site whose name resolves to 127.0.0.1 could read a private repository's graph.
-        port = self.server.server_port
+        port = server.server_port
         if self.headers["Host"] not in (f"localhost:{port}", f"127.0.0.1:{port}"):
             self.answer(403, "text/plain", b"open this as localhost\n")
         elif self.path == "/":
-            self.answer(200, "text/html", self.server.page)
+            self.answer(200, "text/html", server.page)
         elif self.path == "/fresh":
             try:
-                with self.server.drawing:
-                    self.server.page = draw(self.server.directory)
-                    page = self.server.page
+                with server.drawing:
+                    server.page = draw(server.directory)
+                    page = server.page
             except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "text/html", page)
         elif feature := re.fullmatch(r"/feature/([1-9][0-9]{0,8})", self.path):
             try:
-                details = features.details(self.server.directory, int(feature[1])).encode()
+                details = features.details(server.directory, int(feature[1])).encode()
             except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
@@ -94,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *_):
+    def log_message(self, format, *args):
         pass
 
 

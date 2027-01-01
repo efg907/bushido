@@ -3,7 +3,7 @@
 Two Claude Code plugins. `core/` (`bushido-core`) holds engineering principles, a `just`-based gate and a guard on the test oracle. `personal/` (`bushido`) is the layer that plans and lands personal projects on GitHub. Their only user is its owner, so nothing here is a public interface.
 
 ## Commands
-- `just check`: the full gate. prek (whitespace, JSON/YAML/TOML, shellcheck, actionlint, zizmor), then `tests/hooks.sh`. Done means it passes.
+- `just check`: the full gate. prek (whitespace, JSON/YAML/TOML, shellcheck, ruff, ty, actionlint, zizmor), then `tests/hooks.sh`. Done means it passes.
 - `just fix <files>`: format and autofix the given files.
 - `just test`: the hook tests.
 - `just probe`: a live `claude -p` with both plugins loaded. It calls the model.

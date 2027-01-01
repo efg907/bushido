@@ -43,7 +43,7 @@ Tests are the specification and the oracle. `/bushido-core:test` picks the techn
 - Sessions end without warning: before you stop, record what is done and what is left where the next session will look.
 - Confirm with the owner before anything that cannot be undone, however clear the plan looks. Ask first, too, before adding a dependency the plan does not name, copying or translating code from another project, or rewriting published history.
 - When a decision is the owner's, find what it hinges on, then lead with a recommendation.
-- If the right tool is not installed, say so; never silently work around it.
+- When a tool the job needs is missing or the wrong version, stop that part and ask the owner for it at once, with the version and the command that installs it. Never work around it, skip its check, or leave it as a line in the report.
 - Answer plainly and briefly, the decision or result first.
 - Write American English everywhere, in code, documents and replies: its spelling, its words and its phrasing.
 

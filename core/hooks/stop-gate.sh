@@ -15,7 +15,9 @@ has_recipe . check || exit 0
 
 tree='' state='' green=''
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  state=$(git rev-parse --path-format=absolute --git-path bushido-gate)
+  # One record for each project in the repository.
+  below=$(git rev-parse --show-prefix)
+  state=$(git rev-parse --path-format=absolute --git-path "bushido-gate${below//\//%}")
   scratch=$(mktemp -d)
   trap 'rm -rf "$scratch"' EXIT
   index=$(git rev-parse --path-format=absolute --git-path index)
@@ -41,7 +43,8 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
   fi
 fi
 
-if output=$(just check 2>&1); then
+# A failing recipe is an answer, not a failure of the hook.
+if output=$(trap - ERR; just check 2>&1); then
   [[ -z $state ]] || printf 'green %s\n' "$tree" >"$state"
   exit 0
 fi

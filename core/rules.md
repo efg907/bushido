@@ -26,6 +26,7 @@ Tests are the specification and the oracle. `/bushido-core:test` picks the techn
 
 ## Clarity
 - Choose boring, well-known technology, and write it as an expert in its ecosystem writes it today: current edition, toolchain, idioms. Familiarity is no excuse for the old way.
+- Write Python for its latest release, unless the project or a layer names another.
 - One concept, one name, in code and in documents: a second name for the same thing, or one name for two things, gets flagged with the one to keep. Names are greppable: no string-built identifiers, reflection dispatch or metaprogramming where a direct reference works.
 - Pure core, side effects at the edges, no hidden global state.
 - Comments are rare: write one only where deleting it would let a reader make a mistake they cannot see coming.

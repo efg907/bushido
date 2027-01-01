@@ -11,7 +11,6 @@ import json
 import re
 import subprocess
 import sys
-import tempfile
 import threading
 import urllib.request
 import webbrowser
@@ -19,9 +18,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-
-class DrawError(Exception):
-    pass
+import features
 
 
 def git_directory():
@@ -29,25 +26,13 @@ def git_directory():
     command = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
     run = subprocess.run(command, capture_output=True, text=True)
     if run.returncode != 0:
-        raise DrawError(f"serve.py: run this in a clone of the repository to draw ({run.stderr.strip()})")
-    return run.stdout.rstrip("\n")
+        raise features.Unreadable(f"run this in a clone of the repository to draw ({run.stderr.strip()})")
+    return Path(run.stdout.rstrip("\n"))
 
 
-def run_script(name, argument, repository_directory):
-    """What a script beside this one prints, as bytes."""
-    script = Path(__file__).resolve().with_name(name)
-    run = subprocess.run([script, argument], cwd=repository_directory, capture_output=True)
-    if run.returncode != 0:
-        raise DrawError(run.stderr.decode().strip() or f"{name}: exit {run.returncode}")
-    return run.stdout
-
-
-def draw(repository_directory):
-    """The page graph.sh makes now, as bytes."""
-    with tempfile.TemporaryDirectory() as directory:
-        page = Path(directory, "index.html")
-        run_script("graph.sh", page, repository_directory)
-        return page.read_bytes()
+def draw(directory):
+    """The page as it is now, as bytes."""
+    return features.page(directory).encode()
 
 
 def repository(page):
@@ -60,7 +45,7 @@ def already_served(url):
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
             return repository(response.read())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 
@@ -76,25 +61,27 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        server = self.server
+        assert isinstance(server, Server)
         # Without this, a site whose name resolves to 127.0.0.1 could read a private repository's graph.
-        port = self.server.server_port
+        port = server.server_port
         if self.headers["Host"] not in (f"localhost:{port}", f"127.0.0.1:{port}"):
             self.answer(403, "text/plain", b"open this as localhost\n")
         elif self.path == "/":
-            self.answer(200, "text/html", self.server.page)
+            self.answer(200, "text/html", server.page)
         elif self.path == "/fresh":
             try:
-                with self.server.drawing:
-                    self.server.page = draw(self.server.directory)
-                    page = self.server.page
-            except DrawError as error:
+                with server.drawing:
+                    server.page = draw(server.directory)
+                    page = server.page
+            except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "text/html", page)
         elif feature := re.fullmatch(r"/feature/([1-9][0-9]{0,8})", self.path):
             try:
-                details = run_script("details.sh", feature[1], self.server.directory)
-            except DrawError as error:
+                details = features.details(server.directory, int(feature[1])).encode()
+            except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "application/json", details)
@@ -109,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *_):
+    def log_message(self, format, *args):
         pass
 
 
@@ -123,8 +110,8 @@ def main():
     try:
         directory = git_directory()
         page = draw(directory)
-    except DrawError as error:
-        print(error, file=sys.stderr)
+    except features.Unreadable as error:
+        print(f"serve.py: {error}", file=sys.stderr)
         return 2
     repo = repository(page)
     port = options.port if options.port is not None else 20000 + zlib.crc32(repo.encode()) % 10000

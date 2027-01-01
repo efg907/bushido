@@ -34,7 +34,7 @@ Record each proposal the owner turned down for good, so that no later run propos
 Show the owner what you filed and what you closed. The open stubs join the scope.
 
 ## 3. Start a session for every Feature that can be planned
-Plan a Feature in scope when it is open and not `ready`, no Task of it has started, it is not labeled `human`, no session is planning it yet, and `${CLAUDE_SKILL_DIR}/../plan/check.sh <feature>` passes and lists every Feature before it as ready. Its blockers need a plan, not a build. If one of them is outside the scope and not `ready`, it is in scope too (section 0); if it is labeled `human`, tell the owner what waits on it.
+Plan a Feature in scope when it is open and not `ready`, no Task of it has started, it is not labeled `human`, no session is planning it yet, and `${CLAUDE_SKILL_DIR}/../graph/features.py check <feature>` passes and lists every Feature before it as ready. Its blockers need a plan, not a build. If one of them is outside the scope and not `ready`, it is in scope too (section 0); if it is labeled `human`, tell the owner what waits on it.
 
 Give each its own session with `mcp__ccd_session__start_session`: model `claude-opus-5-6`, no worktree, titled with the Feature's number and name. Start first the ones that the most others wait on. A subagent is no substitute: the owner settles each design in its session. Without that tool, stop and say that this skill needs the Claude desktop app.
 
@@ -43,7 +43,7 @@ The brief gives the Feature's number and tells the session to follow `/bushido:p
 Then tell the owner which sessions are waiting for them, linking each.
 
 ## 4. Fit the plans together
-Each session sees only its own Feature; you see them all. When one reports, check GitHub: the Feature is planned when it is `ready` and `check.sh` passes. Settle its conflicts first, since later plans build on it, then start every Feature it lets you plan (section 3).
+Each session sees only its own Feature; you see them all. When one reports, check GitHub: the Feature is planned when it is `ready` and `features.py check` passes. Settle its conflicts first, since later plans build on it, then start every Feature it lets you plan (section 3).
 
 Compare its design with the others planned or being planned, looking for two that define the same thing differently, change the same contract, or both leave out something each expects of the other.
 

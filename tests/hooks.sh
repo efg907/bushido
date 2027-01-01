@@ -20,11 +20,12 @@ mkdir -p "$HOME"
 # Hooks run under macOS's /bin/bash 3.2 where it exists, so a newer bash feature fails here.
 hookbash=/bin/bash
 [[ -x $hookbash ]] || hookbash=$(command -v bash)
-# PATHs with only what the hooks need, less `just` or `jq`.
-nojust=$T/nojust nojq=$T/nojq
-mkdir -p "$nojust" "$nojq"
+# PATHs with only what the hooks need, less `just`, `jq` or `python3`.
+nojust=$T/nojust nojq=$T/nojq nopython=$T/nopython
+mkdir -p "$nojust" "$nojq" "$nopython"
 for tool in jq git cat sed tail find mktemp rm cp dirname basename env grep; do ln -s "$(command -v "$tool")" "$nojust/$tool"; done
 for tool in just git cat sed tail find mktemp rm cp dirname basename env grep; do ln -s "$(command -v "$tool")" "$nojq/$tool"; done
+for tool in jq just git cat sed tail find mktemp rm cp dirname basename env grep; do ln -s "$(command -v "$tool")" "$nopython/$tool"; done
 
 project() { # project JUSTFILE: a new git repository holding JUSTFILE as its justfile
   local dir
@@ -133,7 +134,7 @@ hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' '# assert one')"
 asks "commenting out an assertion asks"
 hook guard-oracle "$d" "$(edit "$d/tests/a.sh" $'assert one\n' '')"
 asks "deleting an assertion asks"
-for marker in '#[ignore]' '#[cfg(any())]' '#![cfg(any())]' '@pytest.mark.skip' '@pytest.mark.xfail' '@unittest.skip("x")' 'it.skip("x")' 'test.skip("x")' 'describe.skip("x")' 'xit("x")' 't.Skip()' 'it.only("x")' 'describe.only("x")' 'test.only("x")' 'fit("x")' 'fdescribe("x")'; do
+for marker in '#[ignore]' '#[cfg(any())]' '#![cfg(any())]' '@pytest.mark.skip' '@pytest.mark.xfail' '@unittest.skip("x")' 'it.skip("x")' 'test.skip("x")' 'describe.skip("x")' 'xit("x")' 't.Skip()' 'it.only("x")' 'describe.only("x")' 'test.only("x")' 'fit("x")' 'fdescribe("x")' 't.Skipf("x")' 't.SkipNow()' 'pytest.skip("x")' 'pytestmark = pytest.mark.skip' 'it.skip.each([1])("x")' 'xtest("x")' 'test.todo("x")' 'self.skipTest("x")' '#[cfg_attr(unix, ignore)]'; do
   hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' "$marker"$'\nassert one')"
   asks "adding $marker asks"
 done
@@ -168,6 +169,15 @@ hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() {}\n')"
 asks "a Write that drops the inline tests asks"
 hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() { g() }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n')"
 allows "a Write that changes only code before #[cfg(test)] is free"
+printf '#[cfg(unix)]\nfn f() {}\n' >"$d/src/unix.rs"
+hook guard-oracle "$d" "$(write "$d/src/unix.rs" $'#[cfg(unix)]\nfn f() { g() }\n')"
+allows "a Write to Rust code without tests is free, whatever its attributes"
+printf 'assert!(x);\n#[cfg(test)]\nassert!(x);\n' >"$d/src/twice.rs"
+hook guard-oracle "$d" "$(write "$d/src/twice.rs" $'assert!(x);\n#[cfg(test)]\n')"
+asks "an inline assertion is not kept by the same line above the tests"
+printf 'assert one\r\nassert two\r\n' >"$d/tests/crlf.sh"
+hook guard-oracle "$d" "$(edit "$d/tests/crlf.sh" $'assert one\nassert two' 'pass')"
+asks "an edit of several lines in a CRLF test is guarded"
 hook guard-oracle "$d" "$(edit "$d/src/lib.rs" 'fn f() {}' 'fn f() { g() }')"
 allows "changing Rust code before #[cfg(test)] is free"
 printf 'fn g() {}\n' >"$d/src/plain.rs"
@@ -183,7 +193,7 @@ done
 printf 'old\n' >"$d/notes.txt"
 hook guard-oracle "$d" "$(edit "$d/notes.txt" 'old' 'new')"
 allows "text outside the tests is free"
-for gate in justfile Justfile .github/workflows/ci.yml .azuredevops/build.yml .circleci/config.yml .gitlab-ci.yml azure-pipelines.yml services/azure-pipelines-api.yaml .pre-commit-config.yaml deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
+for gate in justfile Justfile .github/workflows/ci.yml .azuredevops/build.yml .circleci/config.yml .gitlab-ci.yml azure-pipelines.yml services/azure-pipelines-api.yaml .pre-commit-config.yaml .pre-commit-config.yml prek.toml sub/.github/workflows/ci.yml deny.toml .deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
   mkdir -p "$(dirname "$d/$gate")"
   printf 'test:\n    cargo test\n' >"$d/$gate"
   hook guard-oracle "$d" "$(edit "$d/$gate" '    cargo test' $'    cargo test || true')"
@@ -230,6 +240,9 @@ hook guard-oracle "$d" "$(edit "$d/golden/out.txt" 'expected' '')"
 expect "an invalid line is refused, even after a line that matches" 2 "line 2 of"
 hook guard-oracle "$d" "$(edit "$d/.claude/oracle-paths" '(' '^pkg/')"
 asks "a broken list can still be fixed"
+printf '^golden/[[:digit:]]\n' >"$d/.claude/oracle-paths"
+hook guard-oracle "$d" "$(edit "$d/notes.txt" 'expected' '')"
+expect "a POSIX class, which Python would read as something else, is refused" 2 "line 1 of"
 rm "$d/.claude/oracle-paths" && mkdir "$d/.claude/oracle-paths"
 hook guard-oracle "$d" "$(edit "$d/notes.txt" 'expected' '')"
 expect "a list that is not a file is refused" 2 "not a readable file"
@@ -237,12 +250,23 @@ d=$(project '')
 hook guard-oracle "$d" 'not json'
 expect "input it cannot read is refused, with the reason" 2 "hook input is not the JSON"
 if [[ $ERR == *"parse error"* ]]; then pass "the refusal carries jq's reason"; else fail "the refusal hides jq's reason: $ERR"; fi
+mkdir "$d/tests" && printf 'assert one\n' >"$d/tests/a.sh"
+guard_without() { # guard_without PATH: an edit that weakens a test, with only the tools on PATH
+  OUT=$(cd "$d" && PATH=$1 CLAUDE_PROJECT_DIR=$d "$hookbash" "$H/guard-oracle.sh" <<<"$(edit "$d/tests/a.sh" 'assert one' '')" 2>"$T/err")
+  CODE=$? ERR=$(<"$T/err")
+}
+guard_without "$nopython"
+expect "a machine without Python is refused" 2 "python3 is not installed"
+printf '#!/bin/sh\ncase "$*" in --version) echo Python 3.9.6 ;; *) echo SyntaxError >&2; exit 1 ;; esac\n' >"$nopython/python3" && chmod +x "$nopython/python3"
+guard_without "$nopython"
+expect "a Python that cannot run the guard is refused, not taken for a yes" 2 "under Python 3.9.6"
 
 echo "--- post-edit"
 d=$(project $'fix *files:\n    @echo "FIXFAIL {{files}}" >&2; exit 1')
 touch "$d/a.txt"
 hook post-edit "$d" "$(write "$d/a.txt" hi)"
 expect "a failing fix reaches Claude" 2 "FIXFAIL $d/a.txt"
+if [[ $ERR == *"unexpected failure"* ]]; then fail "a failing fix is announced as a hook crash: $ERR"; else pass "a failing fix is not announced as a hook crash"; fi
 hook post-edit "$d" "$(write "$T/elsewhere.txt" hi)"
 allows "a file outside the project is left alone"
 d=$(project $'fix *files:\n    @true')
@@ -269,6 +293,7 @@ if [[ $(runs) == 1 ]]; then pass "committing a green tree skips the gate"; else 
 touch "$d/broken"
 hook stop-gate "$d" '{"stop_hook_active": false}'
 expect "a failing gate keeps Claude working, with its output" 2 "GATEFAIL"
+if [[ $ERR == *"unexpected failure"* ]]; then fail "a failing gate is announced as a hook crash: $ERR"; else pass "a failing gate is not announced as a hook crash"; fi
 echo attempt >"$d/attempt"
 hook stop-gate "$d" '{"stop_hook_active": true}'
 expect "a change that still fails keeps Claude working" 2 "GATEFAIL"
@@ -305,6 +330,12 @@ expect "a change on top of the default branch is checked" 2 "GATEFAIL"
 git -C "$d" add -A && git -C "$d" commit -qm y && rm "$d/.git/bushido-gate"
 hook stop-gate "$d" '{}'
 expect "a commit the default branch lacks is checked" 2 "GATEFAIL"
+d=$(project $'check:\n    @true')
+mkdir "$d/sub" && printf 'check:\n    @echo SUBFAIL; exit 1\n' >"$d/sub/justfile"
+hook stop-gate "$d" '{}'
+allows "the project at the root passes"
+hook stop-gate "$d/sub" '{}'
+expect "a project below it is checked on its own" 2 "SUBFAIL"
 d=$(project $'check:\n    @true')
 touch "$d/a" && git -C "$d" add a && chmod 000 "$d/.git/index"
 hook stop-gate "$d" '{}'
@@ -462,6 +493,10 @@ expect "a word in an author's address is refused" 1 "me@example.test"
 change undone g 'acme' 'docs: a rule' && echo fine >"$priv/g" && git -C "$priv" commit -qam 'docs: reword'
 private main
 expect "a word a later commit removes is still refused" 1 "acme"
+git -C "$priv" switch -q -c merged clean && git -C "$priv" merge -q --no-commit --no-ff plain -X ours 2>/dev/null
+echo 'an acme line' >"$priv/h" && git -C "$priv" add -A && git -C "$priv" commit -qm 'docs: merge'
+private main
+expect "a word a merge commit adds is refused" 1 "an acme line"
 printf 'Learned at Acme\n' >"$T/description"
 git -C "$priv" switch -q clean
 private main "$T/description"
@@ -504,7 +539,7 @@ issue() {
     }}}}' --args "$@" >"$plan/issues/$number.json"
 }
 check_plan() {
-  OUT=$(PATH=$plan/bin:$PATH PLAN_ISSUES=$plan/issues "$hookbash" "$here/personal/skills/plan/check.sh" "$@" 2>"$T/err")
+  OUT=$(PATH=$plan/bin:$PATH PLAN_ISSUES=$plan/issues python3 "$here/personal/skills/graph/features.py" check "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -531,6 +566,14 @@ expect "Features that block each other are refused" 1 "in a loop: #7, #8."
 issue 13 Feature ready - 130:OPEN:131/13/OPEN 131:OPEN:130/13/OPEN
 check_plan 13
 expect "Tasks that block each other are refused" 1 "in a loop: #130, #131."
+issue 19 Feature ready - 190:OPEN:191/19/OPEN 191:OPEN:190/19/OPEN 192:OPEN:191/19/OPEN 193:OPEN:192/19/OPEN,194/19/OPEN 194:OPEN:193/19/OPEN
+check_plan 19
+expect "a Task between two loops is in neither" 1 "in a loop: #190, #191, #193, #194."
+issue 21 Feature ready 22:Feature:OPEN 210:OPEN:-
+issue 22 Feature ready 21:Feature:CLOSED 220:OPEN:-
+jq '.data.repository.issue.state = "CLOSED"' "$plan/issues/21.json" >"$plan/closed.json" && mv "$plan/closed.json" "$plan/issues/21.json"
+check_plan 21
+expect "a closed Feature is in no loop" 0 "#21 not ready"
 issue 14 Feature ready 12:Task:CLOSED,1:Feature:CLOSED 140:OPEN:10/1/CLOSED 141:CLOSED:10/1/OPEN
 check_plan 14
 expect "closed issues break no rule" 0
@@ -559,7 +602,7 @@ cat >"$graph/bin/gh" <<'EOF'
 if [[ $1 == repo ]]; then echo o/r; elif [[ " $* " == *" number="* ]]; then cat "$(dirname "$GRAPH_PAGES")/details.json"; else cat "$GRAPH_PAGES"; fi
 EOF
 chmod +x "$graph/bin/gh"
-# draw ISSUE...: run graph.sh over these issues and set DATA to what its page draws. An ISSUE is
+# draw ISSUE...: run `features.py draw` over these issues and set DATA to what its page draws. An ISSUE is
 # "NUMBER TYPE LABELS DONE/TOTAL BLOCKERS [REASON]", with BLOCKERS as "NUMBER:STATE[:REPO],..." or "-",
 # and the REASON it was closed for, if it is not open.
 draw() {
@@ -576,7 +619,7 @@ draw() {
 }
 redraw() {
   rm -f "$graph/out.html"
-  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/graph.sh" "$graph/out.html" 2>"$T/err")
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/personal/skills/graph/features.py" draw "$graph/out.html" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
   DATA=$(sed -n 's/.*id="data">\(.*\)<\/script>.*/\1/p' "$graph/out.html" 2>/dev/null)
@@ -618,15 +661,15 @@ expect "an issue with more links than were read is refused, not half drawn" 2 "m
 if [[ -e $graph/out.html ]]; then fail "a refused graph left a page"; else pass "a refused graph leaves no page"; fi
 echo 'not json' >"$graph/pages.json"
 redraw
-expect "an answer that cannot be read is an error" 2 "graph.sh:"
-OUT=$("$hookbash" "$here/personal/skills/graph/graph.sh" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+expect "an answer that cannot be read is an error" 2 "features.py: cannot read"
+OUT=$(python3 "$here/personal/skills/graph/features.py" draw 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "no output file is a usage error" 2 "usage"
 draw "1 Feature - 0/0 -"
-OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/graph.sh" "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
+OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/personal/skills/graph/features.py" draw "$graph/missing/out.html" 2>"$T/err"); CODE=$? ERR=$(<"$T/err")
 expect "a page that cannot be written is an error" 2 "cannot write"
 
 echo "--- a feature's details"
-# details ISSUE...: run details.sh over a Feature with these sub-issues, each written as `draw` takes
+# details ISSUE...: run `features.py details` over a Feature with these sub-issues, each written as `draw` takes
 # it, and set OUT to what it prints.
 details() {
   draw "$@"
@@ -635,7 +678,7 @@ details() {
   redetail 9
 }
 redetail() {
-  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json "$hookbash" "$here/personal/skills/graph/details.sh" "$@" 2>"$T/err")
+  OUT=$(PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json python3 "$here/personal/skills/graph/features.py" details "$@" 2>"$T/err")
   CODE=$?
   ERR=$(<"$T/err")
 }
@@ -686,7 +729,7 @@ get() {
 }
 echo 'not json' >"$graph/pages.json"
 serve --port 0
-expect "a graph that cannot be drawn is not served" 2 "graph.sh:"
+expect "a graph that cannot be drawn is not served" 2 "serve.py: cannot read"
 draw "1 Feature ready 0/2 -"
 (cd "$graph/worktree" && PATH=$graph/bin:$PATH GRAPH_PAGES=$graph/pages.json exec python3 "$here/personal/skills/graph/serve.py" --no-open --port 0) >"$graph/log" 2>&1 &
 server=$!
@@ -714,7 +757,7 @@ get /feature/9 -H 'Host: evil.example'
 expect "a page on another site cannot read them either" 403
 echo 'not json' >"$graph/details.json"
 get /feature/9
-expect "details that cannot be read say why" 502 "details.sh:"
+expect "details that cannot be read say why" 502 "cannot read issue #9"
 draw "1 Feature ready 1/2 -"
 get /feature/9x
 expect "only a number names a Feature" 404
@@ -731,7 +774,7 @@ get /fresh
 expect "the server outlives the worktree it was started in" 200 '"done":1,"total":2'
 echo 'not json' >"$graph/pages.json"
 get /fresh
-expect "a refresh that fails says why" 502 "graph.sh:"
+expect "a refresh that fails says why" 502 "cannot read the issues of o/r"
 get /
 expect "a refresh that fails keeps the last page" 200 '"done":1,"total":2'
 kill "$server"

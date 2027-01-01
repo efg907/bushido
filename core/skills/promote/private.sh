@@ -34,7 +34,8 @@ search() { # search LABEL: print the lines of stdin that hold a private word
   printf '%s:\n%s\n' "$1" "$hits"
 }
 # Every commit's own patch, not the sum: a word one commit adds and the next removes is still published.
-patches=$(git log --text --no-ext-diff --no-textconv --format= -p "$base..HEAD") || die "cannot read the changes"
+# --cc shows what a merge commit adds of its own, which -p leaves out.
+patches=$(git log --text --no-ext-diff --no-textconv --format= --cc "$base..HEAD") || die "cannot read the changes"
 messages=$(git log --format='%an <%ae>%n%cn <%ce>%n%B' "$base..HEAD") || die "cannot read the commits"
 search changes <<<"$patches"
 search commits <<<"$messages"

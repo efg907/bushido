@@ -15,7 +15,7 @@ root=$(project_root "$(dirname "$file")")
 relative=${file#"$root"/}
 
 case $relative in *.md) exit 0 ;; esac
-gate='(^|/)\.?justfile$|^\.(github/workflows|azuredevops|circleci)/|(^|/)(azure-pipelines[^/]*\.ya?ml|\.gitlab-ci\.ya?ml|\.pre-commit-config\.yaml|deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json|\.claude/oracle-paths)$'
+gate='(^|/)\.?justfile$|(^|/)\.(github/workflows|azuredevops|circleci)/|(^|/)(azure-pipelines[^/]*\.ya?ml|\.gitlab-ci\.ya?ml|\.pre-commit-config\.ya?ml|prek\.toml|\.?deny\.toml|\.?clippy\.toml|\.?rustfmt\.toml|\.cargo/mutants\.toml|\.claude/settings(\.local)?\.json|\.claude/oracle-paths)$'
 tests='(^|/)(tests?|__tests__|spec)/|(^|/)tests\.rs$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|(^|/)(test_[^/]+|conftest)\.py$'
 # Whether the project lists $relative in .claude/oracle-paths. It runs inside an `elif`, where
 # `set -e` and the ERR trap are off, so every failure is handled here.
@@ -58,22 +58,24 @@ shopt -u nocasematch
 program='
   def lines: split("\n") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""));
   # Lines that switch tests off, or focus on some and so switch off the rest.
-  def skips: lines | map(select(test("^#\\[ignore|^#!?\\[cfg\\((?!test\\))|@pytest\\.mark\\.(skip|xfail)|@unittest\\.skip|\\b(it|test|describe)\\.(skip|only)\\(|^[xf](it|describe)\\(|t\\.Skip\\("))) | length;
+  def skips: lines | map(select(test("^#\\[(cfg_attr\\(.*\\b)?ignore|^#!?\\[cfg\\((?!test\\))|\\bpytest\\.(mark\\.)?(skip|xfail)|@unittest\\.skip|\\.skipTest\\(|\\b(it|test|describe)\\.(skip|only|todo)\\b|^(x(it|test|describe)|f(it|describe))\\(|\\bt\\.Skip(f|Now)?\\("))) | length;
   # Whether a line of $before is missing from $after, counting repeats, or $after adds a skip.
   def weakens($before; $after):
     ($after | lines | group_by(.) | map({key: .[0], value: length}) | from_entries) as $kept
     | any($before | lines | group_by(.)[]; length > ($kept[.[0]] // 0))
       or ($after | skips) > ($before | skips);
+  def unix: gsub("\r\n"; "\n");
   "#[cfg(test)]" as $marker
-  | .tool_input as $call
-  | (if $scope == "inline" then
-      ($current | split($marker)) as $parts
+  # The part of a whole file that is guarded.
+  | def region: unix | if $scope == "inline" then split($marker) as $parts
       | if ($parts | length) > 1 then $marker + ($parts[1:] | join($marker)) else "" end
-    else $current end) as $region
+    else . end;
+  .tool_input as $call
+  | ($current | region) as $region
   | if $scope == "gate" then true
-    elif $call | has("content") then weakens($region; $call.content)
+    elif $call | has("content") then weakens($region; $call.content | region)
     else
-      ($call.old_string // "") as $old
+      ($call.old_string // "" | unix) as $old
       | (($region | contains($old)) or ($old | contains($marker)))
         and weakens($old; $call.new_string // "")
     end'

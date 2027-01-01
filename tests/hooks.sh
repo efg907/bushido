@@ -133,7 +133,7 @@ hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' '# assert one')"
 asks "commenting out an assertion asks"
 hook guard-oracle "$d" "$(edit "$d/tests/a.sh" $'assert one\n' '')"
 asks "deleting an assertion asks"
-for marker in '#[ignore]' '#[cfg(any())]' '#![cfg(any())]' '@pytest.mark.skip' '@pytest.mark.xfail' '@unittest.skip("x")' 'it.skip("x")' 'test.skip("x")' 'describe.skip("x")' 'xit("x")' 't.Skip()' 'it.only("x")' 'describe.only("x")' 'test.only("x")' 'fit("x")' 'fdescribe("x")'; do
+for marker in '#[ignore]' '#[cfg(any())]' '#![cfg(any())]' '@pytest.mark.skip' '@pytest.mark.xfail' '@unittest.skip("x")' 'it.skip("x")' 'test.skip("x")' 'describe.skip("x")' 'xit("x")' 't.Skip()' 'it.only("x")' 'describe.only("x")' 'test.only("x")' 'fit("x")' 'fdescribe("x")' 't.Skipf("x")' 't.SkipNow()' 'pytest.skip("x")' 'pytestmark = pytest.mark.skip' 'it.skip.each([1])("x")' 'xtest("x")' 'test.todo("x")' 'self.skipTest("x")' '#[cfg_attr(unix, ignore)]'; do
   hook guard-oracle "$d" "$(edit "$d/tests/a.sh" 'assert one' "$marker"$'\nassert one')"
   asks "adding $marker asks"
 done
@@ -168,6 +168,15 @@ hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() {}\n')"
 asks "a Write that drops the inline tests asks"
 hook guard-oracle "$d" "$(write "$d/src/lib.rs" $'fn f() { g() }\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() { assert!(true); }\n}\n')"
 allows "a Write that changes only code before #[cfg(test)] is free"
+printf '#[cfg(unix)]\nfn f() {}\n' >"$d/src/unix.rs"
+hook guard-oracle "$d" "$(write "$d/src/unix.rs" $'#[cfg(unix)]\nfn f() { g() }\n')"
+allows "a Write to Rust code without tests is free, whatever its attributes"
+printf 'assert!(x);\n#[cfg(test)]\nassert!(x);\n' >"$d/src/twice.rs"
+hook guard-oracle "$d" "$(write "$d/src/twice.rs" $'assert!(x);\n#[cfg(test)]\n')"
+asks "an inline assertion is not kept by the same line above the tests"
+printf 'assert one\r\nassert two\r\n' >"$d/tests/crlf.sh"
+hook guard-oracle "$d" "$(edit "$d/tests/crlf.sh" $'assert one\nassert two' 'pass')"
+asks "an edit of several lines in a CRLF test is guarded"
 hook guard-oracle "$d" "$(edit "$d/src/lib.rs" 'fn f() {}' 'fn f() { g() }')"
 allows "changing Rust code before #[cfg(test)] is free"
 printf 'fn g() {}\n' >"$d/src/plain.rs"
@@ -183,7 +192,7 @@ done
 printf 'old\n' >"$d/notes.txt"
 hook guard-oracle "$d" "$(edit "$d/notes.txt" 'old' 'new')"
 allows "text outside the tests is free"
-for gate in justfile Justfile .github/workflows/ci.yml .azuredevops/build.yml .circleci/config.yml .gitlab-ci.yml azure-pipelines.yml services/azure-pipelines-api.yaml .pre-commit-config.yaml deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
+for gate in justfile Justfile .github/workflows/ci.yml .azuredevops/build.yml .circleci/config.yml .gitlab-ci.yml azure-pipelines.yml services/azure-pipelines-api.yaml .pre-commit-config.yaml .pre-commit-config.yml prek.toml sub/.github/workflows/ci.yml deny.toml .deny.toml clippy.toml rustfmt.toml .cargo/mutants.toml .claude/settings.json .claude/settings.local.json; do
   mkdir -p "$(dirname "$d/$gate")"
   printf 'test:\n    cargo test\n' >"$d/$gate"
   hook guard-oracle "$d" "$(edit "$d/$gate" '    cargo test' $'    cargo test || true')"
@@ -243,6 +252,7 @@ d=$(project $'fix *files:\n    @echo "FIXFAIL {{files}}" >&2; exit 1')
 touch "$d/a.txt"
 hook post-edit "$d" "$(write "$d/a.txt" hi)"
 expect "a failing fix reaches Claude" 2 "FIXFAIL $d/a.txt"
+if [[ $ERR == *"unexpected failure"* ]]; then fail "a failing fix is announced as a hook crash: $ERR"; else pass "a failing fix is not announced as a hook crash"; fi
 hook post-edit "$d" "$(write "$T/elsewhere.txt" hi)"
 allows "a file outside the project is left alone"
 d=$(project $'fix *files:\n    @true')
@@ -269,6 +279,7 @@ if [[ $(runs) == 1 ]]; then pass "committing a green tree skips the gate"; else 
 touch "$d/broken"
 hook stop-gate "$d" '{"stop_hook_active": false}'
 expect "a failing gate keeps Claude working, with its output" 2 "GATEFAIL"
+if [[ $ERR == *"unexpected failure"* ]]; then fail "a failing gate is announced as a hook crash: $ERR"; else pass "a failing gate is not announced as a hook crash"; fi
 echo attempt >"$d/attempt"
 hook stop-gate "$d" '{"stop_hook_active": true}'
 expect "a change that still fails keeps Claude working" 2 "GATEFAIL"
@@ -305,6 +316,12 @@ expect "a change on top of the default branch is checked" 2 "GATEFAIL"
 git -C "$d" add -A && git -C "$d" commit -qm y && rm "$d/.git/bushido-gate"
 hook stop-gate "$d" '{}'
 expect "a commit the default branch lacks is checked" 2 "GATEFAIL"
+d=$(project $'check:\n    @true')
+mkdir "$d/sub" && printf 'check:\n    @echo SUBFAIL; exit 1\n' >"$d/sub/justfile"
+hook stop-gate "$d" '{}'
+allows "the project at the root passes"
+hook stop-gate "$d/sub" '{}'
+expect "a project below it is checked on its own" 2 "SUBFAIL"
 d=$(project $'check:\n    @true')
 touch "$d/a" && git -C "$d" add a && chmod 000 "$d/.git/index"
 hook stop-gate "$d" '{}'
@@ -462,6 +479,10 @@ expect "a word in an author's address is refused" 1 "me@example.test"
 change undone g 'acme' 'docs: a rule' && echo fine >"$priv/g" && git -C "$priv" commit -qam 'docs: reword'
 private main
 expect "a word a later commit removes is still refused" 1 "acme"
+git -C "$priv" switch -q -c merged clean && git -C "$priv" merge -q --no-commit --no-ff plain -X ours 2>/dev/null
+echo 'an acme line' >"$priv/h" && git -C "$priv" add -A && git -C "$priv" commit -qm 'docs: merge'
+private main
+expect "a word a merge commit adds is refused" 1 "an acme line"
 printf 'Learned at Acme\n' >"$T/description"
 git -C "$priv" switch -q clean
 private main "$T/description"

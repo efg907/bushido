@@ -27,7 +27,7 @@ Work in a new worktree of the core's repository, cut from its main branch, and f
 - If a hook, a lint or a test can enforce it, promote that and not a sentence.
 
 ## 3. Check it for private words
-Commit, write the title and description you mean to publish to a file, and run, in the worktree:
+Commit, write the title and description you mean to publish to a file outside the worktree, and run, in the worktree:
 
 `${CLAUDE_SKILL_DIR}/private.sh <main branch> <that file>`
 

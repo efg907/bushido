@@ -1,6 +1,6 @@
 ---
 name: design
-description: Settle a design with the owner before anything is split or built, whatever tracks the work. Use when asked to design, architect or think through a feature or a risky change; a layer's planning and building skills follow it.
+description: Settle a design with the owner before anything is split or built, whatever tracks the work. Follow it from a layer's planning skill, or use it alone to think through a risky change that will not be filed as planned work.
 argument-hint: [what to design]
 user-invocable: false
 ---

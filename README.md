@@ -13,7 +13,7 @@ A personal set of Claude Code plugins for writing better code through discipline
 
 The plugins are not published anywhere. You clone this repository, and Claude Code loads them from the clone, so keep it where you put it: these steps use `~/code/bushido`.
 
-1. **Install what they need.** The hooks need `jq`, `just` and `git`, the gate needs `prek`, and the personal layer needs `gh` 2.106 or later and Python 3.
+1. **Install what they need.** The hooks need `jq`, `just`, `git` and the latest Python, the gate needs `prek`, and the personal layer needs `gh` 2.106 or later.
 
    ```sh
    brew install git jq just prek gh python
@@ -56,7 +56,7 @@ Then start a new session, or run `/reload-plugins` in an open one. The second co
 | --- | --- |
 | `Dependency "bushido-core@bushido" is not installed` | `claude plugin update bushido@bushido` |
 | `/bushido` is not offered | `claude plugin list` shows whether it loaded, and why not. Then start a new session |
-| A hook says `jq` or `just` is not installed | Install it: the hooks refuse rather than skip a check |
+| A hook says `jq`, `just` or `python3` is not installed | Install it: the hooks refuse rather than skip a check |
 | The clone has moved | `claude plugin marketplace remove bushido`, then step 3 again with the new path |
 
 ### Remove it
@@ -155,7 +155,7 @@ Without it, nothing can be promoted from that machine. Never commit the list her
 
 ## The feature graph
 
-`/bushido:graph` serves the graph for as long as its Claude session runs. To keep it open without one, link the server into a folder on your `PATH` once, then run `feature-graph` in a clone of any project. It needs `gh`, `jq` and Python 3.
+`/bushido:graph` serves the graph for as long as its Claude session runs. To keep it open without one, link the server into a folder on your `PATH` once, then run `feature-graph` in a clone of any project. It needs `gh` and the latest Python.
 
 ```sh
 ln -sf ~/code/bushido/personal/skills/graph/serve.py ~/.local/bin/feature-graph
@@ -168,11 +168,11 @@ Each project keeps its own address, and every load of the page reads GitHub agai
 | Hook | Event | Does |
 | --- | --- | --- |
 | `session-start` | SessionStart | Prints the principles into Claude's context. |
-| `guard-oracle` | PreToolUse(Edit\|Write) | In a test (a test file, anything under a `tests/`, `test/`, `spec/` or `__tests__/` directory, fixtures included, or a `.rs` file from `#[cfg(test)]` on, or a path matching a line of the project's `.claude/oracle-paths`), asks before an edit removes or changes a line or adds a skip, `cfg` or focus marker. Asks before any change to a gate file: the `justfile`, a CI pipeline (GitHub, GitLab, CircleCI or Azure), the prek, cargo-deny, clippy, rustfmt or cargo-mutants config, `.claude/settings*.json` or `.claude/oracle-paths`. Markdown never asks. `.claude/oracle-paths` holds one POSIX extended regular expression per line, matched ignoring case against the path from the project root; `#` starts a comment line, and `\d` is not ERE (use `[[:digit:]]`). |
+| `guard-oracle` | PreToolUse(Edit\|Write) | In a test (a test file, anything under a `tests/`, `test/`, `spec/` or `__tests__/` directory, fixtures included, or a `.rs` file from `#[cfg(test)]` on, or a path matching a line of the project's `.claude/oracle-paths`), asks before an edit removes or changes a line or adds a skip, `cfg` or focus marker. Asks before any change to a gate file: the `justfile`, a CI pipeline (GitHub, GitLab, CircleCI or Azure), the prek, cargo-deny, clippy, rustfmt or cargo-mutants config, `.claude/settings*.json` or `.claude/oracle-paths`. Markdown never asks. `.claude/oracle-paths` holds one Python regular expression per line, matched ignoring case against the path from the project root; `#` starts a comment line, and a POSIX class such as `[[:digit:]]` is refused (use `\d`). |
 | `post-edit` | PostToolUse(Edit\|Write) | Runs `just fix <file>` on a file in the project and sends a failure back to Claude. |
 | `stop-gate` | Stop | Runs `just check` and keeps Claude working until it passes, or until Claude Code ends the turn after [8 blocks in a row](https://code.claude.com/docs/en/hooks). In a git repository it skips a tree whose content already passed, and a clean checkout of a commit that origin's default branch already holds. Outside one it runs on every stop. A tree that failed and hasn't changed lets Claude stop, with a message saying the gate is still red. |
 
-A project without a justfile gets no gate. A project with one on a machine without `just` is refused with the fix. So is a justfile that doesn't parse, a machine without `jq`, and any failure a hook did not plan for.
+A project without a justfile gets no gate. A project with one on a machine without `just` is refused with the fix. So is a justfile that doesn't parse, a machine without `jq` or Python, and any failure a hook did not plan for.
 
 Known gaps, accepted:
 - `guard-oracle` is a speed bump, not a boundary: a Bash `sed` or `cat >` gets past it, and a new file is free, even a `prek.toml` that replaces the gate. It compares trimmed lines, so dedenting a Python assertion out of its test is free. An edit that cuts through the middle of `#[cfg(test)]` is not seen. Fixtures outside the test directories above, such as Go's `testdata/`, are guarded only when `.claude/oracle-paths` lists them.

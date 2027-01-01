@@ -11,7 +11,6 @@ import json
 import re
 import subprocess
 import sys
-import tempfile
 import threading
 import urllib.request
 import webbrowser
@@ -19,9 +18,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-
-class DrawError(Exception):
-    pass
+import features
 
 
 def git_directory():
@@ -29,25 +26,13 @@ def git_directory():
     command = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
     run = subprocess.run(command, capture_output=True, text=True)
     if run.returncode != 0:
-        raise DrawError(f"serve.py: run this in a clone of the repository to draw ({run.stderr.strip()})")
-    return run.stdout.rstrip("\n")
+        raise features.Unreadable(f"run this in a clone of the repository to draw ({run.stderr.strip()})")
+    return Path(run.stdout.rstrip("\n"))
 
 
-def run_script(name, argument, repository_directory):
-    """What a script beside this one prints, as bytes."""
-    script = Path(__file__).resolve().with_name(name)
-    run = subprocess.run([script, argument], cwd=repository_directory, capture_output=True)
-    if run.returncode != 0:
-        raise DrawError(run.stderr.decode().strip() or f"{name}: exit {run.returncode}")
-    return run.stdout
-
-
-def draw(repository_directory):
-    """The page graph.sh makes now, as bytes."""
-    with tempfile.TemporaryDirectory() as directory:
-        page = Path(directory, "index.html")
-        run_script("graph.sh", page, repository_directory)
-        return page.read_bytes()
+def draw(directory):
+    """The page as it is now, as bytes."""
+    return features.page(directory).encode()
 
 
 def repository(page):
@@ -87,14 +72,14 @@ class Handler(BaseHTTPRequestHandler):
                 with self.server.drawing:
                     self.server.page = draw(self.server.directory)
                     page = self.server.page
-            except DrawError as error:
+            except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "text/html", page)
         elif feature := re.fullmatch(r"/feature/([1-9][0-9]{0,8})", self.path):
             try:
-                details = run_script("details.sh", feature[1], self.server.directory)
-            except DrawError as error:
+                details = features.details(self.server.directory, int(feature[1])).encode()
+            except features.Unreadable as error:
                 self.answer(502, "text/plain", str(error).encode())
             else:
                 self.answer(200, "application/json", details)
@@ -123,8 +108,8 @@ def main():
     try:
         directory = git_directory()
         page = draw(directory)
-    except DrawError as error:
-        print(error, file=sys.stderr)
+    except features.Unreadable as error:
+        print(f"serve.py: {error}", file=sys.stderr)
         return 2
     repo = repository(page)
     port = options.port if options.port is not None else 20000 + zlib.crc32(repo.encode()) % 10000

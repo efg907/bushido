@@ -5,9 +5,11 @@ disable-model-invocation: true
 ---
 
 ## 1. Give the project its gate
+
 Follow `/bushido-core:init`. If the project already has everything it sets up, say so and go on.
 
 ## 2. Protect the main branch
+
 If the repository is on GitHub (`gh repo view`), set up how changes land. Show the owner what changes and do it on their yes, since it changes the repository's settings for everyone. CI must run `just check`; if it does not, propose the workflow first.
 
 - Copy `${CLAUDE_SKILL_DIR}/github/pr-title.yml` to `.github/workflows/` and `${CLAUDE_SKILL_DIR}/github/committed.toml` to the root. Add the committed hook below to the prek config. It checks only the pull request title, in CI: branch commits are folded away by the squash.

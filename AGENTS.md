@@ -3,13 +3,15 @@
 Two Claude Code plugins. `core/` (`bushido-core`) holds engineering principles, a `just`-based gate and a guard on the test oracle. `personal/` (`bushido`) is the layer that plans and lands personal projects on GitHub. Their only user is its owner, so nothing here is a public interface.
 
 ## Commands
-- `just check`: the full gate. prek (whitespace, JSON/YAML/TOML, shellcheck, ruff, ty, actionlint, zizmor), then `tests/hooks.sh`. Done means it passes.
+
+- `just check`: the full gate. prek (whitespace, JSON/YAML/TOML, shellcheck, markdownlint, ruff, ty, actionlint, zizmor), then `tests/hooks.sh`. Done means it passes.
 - `just fix <files>`: format and autofix the given files.
 - `just test`: the hook tests.
 - `just probe`: a live `claude -p` with both plugins loaded. It calls the model.
 - `just protect`: apply the GitHub ruleset and merge settings to this repository.
 
 ## Layout
+
 - `core/` and `personal/` have the same shape: `rules.md`, `hooks/`, `skills/`. Promoting moves a thing to the same path in `core/`.
 - `core/hooks/`: the four hooks and `hooks.json`. `lib.sh` holds what they share. `guard-oracle.sh` only starts `guard_oracle.py`, which decides, and refuses if it cannot run. `personal/hooks/hooks.json` only prints that layer's rules.
 - `core/rules.md`, `personal/rules.md`: injected at every session start, compaction included. Each must stay under 10,000 characters. Claude Code promises no order between them, so neither refers to the other as above or below.
@@ -23,6 +25,7 @@ Two Claude Code plugins. `core/` (`bushido-core`) holds engineering principles, 
 - `.claude-plugin/marketplace.json`: the local marketplace this machine installs from.
 
 ## Invariants
+
 - The owner types only `/bushido` and `/bushido:…`. Every core skill is `user-invocable: false`: Claude follows it, by itself or from a layer's skill. Enforced by `tests/hooks.sh`.
 - The core names no tracker, host or way to merge, and depends on no layer. Enforced by `tests/hooks.sh`.
 - This repository is public. Nothing that identifies another environment goes in it, commit messages and branch names included; `promote/private.sh` checks what is promoted.
@@ -32,9 +35,11 @@ Two Claude Code plugins. `core/` (`bushido-core`) holds engineering principles, 
 - The hooks run on macOS's `/bin/bash` 3.2: no `mapfile`, associative arrays or `${var,,}`. Enforced by `tests/hooks.sh`, which runs every hook under `/bin/bash`, but only on a Mac: CI is Linux, so the pre-push hook and the stop gate are what check it.
 
 ## Conventions
+
 - Nothing is pushed to `main`: a GitHub ruleset refuses it. Work in a worktree on a branch, open a pull request with a Conventional Commit title, and squash-merge it once CI and the title check pass. `just protect` re-applies the ruleset and merge settings.
 - Write each Markdown paragraph or list item on one line.
 
 ## Gotchas
+
 - `prek run --all-files` skips untracked files: `git add -N` a new file before `just check`.
 - The plugins load from this directory, so an edit here reaches every session at its next start or on `/reload-plugins`.

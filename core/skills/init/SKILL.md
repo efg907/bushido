@@ -11,7 +11,7 @@ The bushido hooks run `just fix <file>` after each edit and `just check` before 
    - `check`: the whole gate. The formatter in check mode, the linter with warnings as errors, the type checker if there is one, the tests, and `prek run --all-files`.
    - `fix +files`: the formatter and autofixers on the given files, ending with `prek run --files "$@" >/dev/null || prek run --files "$@"`. prek exits non-zero when a hook rewrites a file, so the second run is what reports what is still broken.
    - `test`: the tests, taking a filter or the runner's own arguments.
-3. Draft a `.pre-commit-config.yaml` with prek's `repo: builtin` hooks (`trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `check-merge-conflict`, `check-yaml`, `check-toml`, `check-json`) and the language hooks below. Pin each remote `rev` to the newest tag (`git ls-remote --tags <repo>`), never a remembered one.
+3. Draft a `.pre-commit-config.yaml` with prek's `repo: builtin` hooks (`trailing-whitespace`, `end-of-file-fixer`, `mixed-line-ending`, `check-merge-conflict`, `check-yaml`, `check-toml`, `check-json`), markdownlint (`https://github.com/igorshubovych/markdownlint-cli`, id `markdownlint-fix`, with `MD013: false` in `.markdownlint.yaml`, since Markdown is never hard-wrapped) and the language hooks below. Pin each remote `rev` to the newest tag (`git ls-remote --tags <repo>`), never a remembered one.
 4. Never overwrite an existing file: show the proposed file or diff and ask. A project that has a gate under another name keeps it, and `check` calls it.
 5. Run `just check`. Report the commands it ran and what failed. A failure in existing code is the owner's to schedule: report it, don't fix it unasked.
 6. If a fresh worktree needs setup the main checkout already did (a build cache to copy, dependencies to install), add a `setup-worktree main` recipe: the layer's `build` skill runs it inside each new worktree, given the main checkout's path.
@@ -21,9 +21,11 @@ The bushido hooks run `just fix <file>` after each edit and `just check` before 
 `CLAUDE.md` and `AGENTS.md` are `/init`'s job, not this skill's.
 
 ## Presets
+
 Probed on 2026-12-19: `cargo fmt -- <file>` with cargo 1.100 and rustfmt 1.11 formatted every file of the crate, and ruff-pre-commit v0.17.8 under prek 0.5.12 fixed a file on the first run, exited 1, and exited 0 on the second.
 
 **Rust.** `cargo fmt` formats the whole workspace even when given a file, so `fix` runs it plainly.
+
 ```just
 set positional-arguments
 
@@ -40,9 +42,11 @@ fix +files:
 test *args:
     cargo test --workspace --locked "$@"
 ```
+
 Use `cargo nextest run` in place of `cargo test` when the project has nextest, plus `cargo test --doc`, which nextest skips.
 
 **Python (uv).** ruff runs as prek hooks (`https://github.com/astral-sh/ruff-pre-commit`, ids `ruff-check` with `args: [--fix]` and `ruff-format`), so `fix` is prek alone and `check` adds the tests. Add the project's type checker to `check` if it has one. `just test -k <expr>` filters.
+
 ```just
 set positional-arguments
 

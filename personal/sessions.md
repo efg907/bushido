@@ -7,6 +7,7 @@ You coordinate; the sessions write the code. GitHub holds all the state, so runn
 The owner's command approves starting every issue in the run and archiving each session once it is dealt with, so never ask between issues. What this file takes to the owner still goes to them.
 
 ## Start every unblocked issue
+
 Start an issue in the run when it is open with no open blocker, neither it nor its Feature is labeled `human`, and it has no session, card or open pull request yet. For an open pull request whose session is gone, start a session that finishes it.
 
 Never start `human` work. Once it is unblocked, tell the owner it is theirs to do and what waits on it.
@@ -16,11 +17,13 @@ From the project, run `skills/build/sync.sh`, found beside this file, so that th
 The brief gives the issue's number and its Feature's, if it has one, says the owner approved merging this issue's pull request, and tells the session to follow `/bushido:build <issue>`. Add nothing the issues or that skill already say.
 
 ## Continue as they land
+
 When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
 
 When a session is stuck, answer it if the issue or its Feature already does.
 
 ## Record what the sessions raise
+
 A session may raise a bug, a flaw or limit it left in its own work, or a problem with any issue as written. Read its report and its pull request's description, which may list a limit the report leaves out, and settle every item as soon as the session reports, never at the end of the run. Treat each as a claim until you have verified it yourself: reproduce the bug on the current main branch, or find the conflict in the issues and the code. Record what holds up, in an existing issue if one covers it. An issue covers a bug only if it cannot be closed with the bug still there; a note on a related issue is not a record.
 
 - **A bug,** or a flaw or limit that breaks a Feature's design or an invariant: file it with `gh issue create --type Bug`, giving the reproduction and `Found while building #<issue>`. Where it goes depends on what it breaks, not on what found it:

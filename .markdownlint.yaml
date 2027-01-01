@@ -1,0 +1,7 @@
+# A paragraph or list item is one line, however long: never hard-wrapped.
+MD013: false
+# The same heading may recur under different parents.
+MD024: { siblings_only: true }
+# Skills open with frontmatter or their arguments, not a title.
+MD041: false
+MD046: { style: fenced }

@@ -15,7 +15,7 @@ If they named a skill or what they want, say in one line which skill fits and fo
 | Design one feature and split it into tasks | `/bushido:plan` |
 | Build a planned feature | `/bushido:execute` |
 | Take one task, bug or small fix to a merged pull request | `/bushido:build` |
-| Fix the open bugs | `/bushido:exterminate` |
+| Fix the open bugs that belong to no feature | `/bushido:exterminate` |
 | See what blocks what | `/bushido:graph` |
 | Set up a project: its gate, then its protected main branch | `/bushido:init` |
 | Move a lesson into the core | `/bushido:promote` |

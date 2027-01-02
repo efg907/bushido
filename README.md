@@ -91,7 +91,7 @@ It also has skills, which you never type: Claude follows them when the work call
 | `/bushido:masterplan` | Finds the features the project is missing, files the ones you accept and your own intentions as stubs, then plans every feature in the Claude desktop app, blockers first, one Opus session each |
 | `/bushido:plan` | Designs a feature on Opus once its blockers are planned, splits it into tasks and labels it `ready` once you approve |
 | `/bushido:execute` | Builds an approved, unblocked plan in the Claude desktop app, one Sonnet session per task, through to merged pull requests |
-| `/bushido:exterminate` | Fixes the open bugs, or those in a scope you name, the same way |
+| `/bushido:exterminate` | Fixes the open bugs that belong to no feature, or those of them in a scope you name, the same way |
 | `/bushido:build` | Takes one task from its issue to a squash-merged pull request |
 | `/bushido:graph` | Draws the open features and what blocks them, from the GitHub issues |
 | `/bushido:init` | Sets up a project: its `just check` gate, then its protected main branch on GitHub |

@@ -14,13 +14,13 @@ Never start `human` work. Once it is unblocked, tell the owner it is theirs to d
 
 From the project, run `skills/build/sync.sh`, found beside this file, so that the new worktrees start from the current main branch and the main checkout keeps up. If it refuses, tell the owner why; the worktrees are still current unless it could not fetch. Then give each such issue its own session with `mcp__ccd_session__start_session`: model `claude-sonnet-5-6`, its own worktree, on a branch named for the issue. A subagent is no substitute: the principles and the `just check` gate load only in a session. Without that tool, stop and say that this skill needs the Claude desktop app. When the app or a permission check refuses a start, leave a card for that issue with `start_session` (initiation `own_initiative`), say so in one line, and do not try another way.
 
-The brief gives the issue's number and its Feature's, if it has one, says the owner approved merging this issue's pull request, and tells the session to follow `/bushido:build <issue>`. Add nothing the issues or that skill already say.
+The brief gives the issue's number and its Feature's, if it has one, says the owner approved merging this issue's pull request and that of any flaky test fix that blocks it, and tells the session to follow `/bushido:build <issue>`. Add nothing the issues or that skill already say.
 
 ## Continue as they land
 
 When a session reports, check GitHub: the issue is done when its pull request is merged and it is closed. Deal with everything the session raised (next section) first, since that can change what comes next, then start whatever is unblocked. If only `human` work and what it blocks remain, report that and stop; the owner runs the skill again once that work is closed.
 
-When a session is stuck, answer it if the issue or its Feature already does.
+When a session is stuck, or asks about a gap in its own change, answer it if the issue or its Feature already does. Otherwise take it to the owner with a recommendation. Never tell it to merge with the gap and file a Bug unless the owner chose that.
 
 ## Record what the sessions raise
 
